@@ -2,543 +2,78 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8"/>
-  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"/>
+  <meta name="theme-color" content="#0f0f0f"/>
+  <meta name="description" content="IronLog — дневник тренировок с аналитикой прогресса"/>
   <title>IronLog 💪</title>
+
+  <link rel="manifest" href="manifest.json"/>
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg"/>
+  <link rel="apple-touch-icon" href="icons/icon-192.png"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="IronLog"/>
+
   <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
   <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { background: #0f0f0f; }
+    #boot {
+      position: fixed; inset: 0; display: flex;
+      align-items: center; justify-content: center;
+      background: #0f0f0f; color: #e8ff47;
+      font: 600 15px system-ui, sans-serif;
+    }
+    #update-bar {
+      position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 9999;
+      display: none; align-items: center; justify-content: space-between; gap: 12px;
+      background: #e8ff47; color: #000; border-radius: 14px;
+      padding: 12px 14px; font: 600 14px system-ui, sans-serif;
+      box-shadow: 0 8px 24px rgba(0,0,0,.4);
+    }
+    #update-bar button {
+      background: #000; color: #e8ff47; border: none; border-radius: 10px;
+      padding: 8px 14px; font: 700 13px system-ui, sans-serif; cursor: pointer;
+    }
   </style>
 </head>
 <body>
   <div id="root"></div>
-  <script type="text/babel">
-const { useState, useEffect, useRef } = React;
+  <div id="boot">Загрузка…</div>
+  <div id="update-bar">
+    <span>Доступна новая версия</span>
+    <button onclick="window.__ironlogUpdate()">Обновить</button>
+  </div>
 
-const DARK  = {bg:"#0f0f0f",card:"#1a1a1a",card2:"#222",card3:"#2a2a2a",accent:"#e8ff47",text:"#fff",muted:"#666",muted2:"#999",border:"#2a2a2a",red:"#ff4444",green:"#44ff88",orange:"#ff8c00",blue:"#4488ff"};
-const LIGHT = {bg:"#f0f0ec",card:"#fff",card2:"#f4f4f0",card3:"#e8e8e4",accent:"#5533ff",text:"#111",muted:"#999",muted2:"#555",border:"#ddd",red:"#cc2222",green:"#228833",orange:"#cc6600",blue:"#2255cc"};
-const sysPref = ()=>window.matchMedia?.("(prefers-color-scheme:dark)").matches?"dark":"light";
-
-const GC = {"Грудь":"#e8ff47","Спина":"#44ff88","Ноги":"#4488ff","Плечи":"#ff8c00","Руки":"#ff44aa","Кор":"#cc88ff","Кардио":"#ff6666","Функцио":"#00ddcc"};
-
-const EXLIB = [
-  {n:"Жим лёжа",g:"Грудь",e:"Штанга",ic:"bench"},{n:"Жим гантелей лёжа",g:"Грудь",e:"Гантели",ic:"db_press"},{n:"Жим под углом",g:"Грудь",e:"Штанга",ic:"incline"},{n:"Разводка гантелей",g:"Грудь",e:"Гантели",ic:"fly"},{n:"Кроссовер",g:"Грудь",e:"Тренажёр",ic:"cross"},{n:"Отжимания",g:"Грудь",e:"Без веса",ic:"push"},{n:"Отжимания на брусьях",g:"Грудь",e:"Без веса",ic:"dips"},
-  {n:"Становая тяга",g:"Спина",e:"Штанга",ic:"dead"},{n:"Тяга штанги в наклоне",g:"Спина",e:"Штанга",ic:"bentrow"},{n:"Подтягивания",g:"Спина",e:"Без веса",ic:"pullup"},{n:"Тяга верхнего блока",g:"Спина",e:"Тренажёр",ic:"latpull"},{n:"Тяга нижнего блока",g:"Спина",e:"Тренажёр",ic:"seatedrow"},{n:"Тяга гантели",g:"Спина",e:"Гантели",ic:"dbrow"},{n:"Шраги",g:"Спина",e:"Штанга",ic:"shrug"},{n:"Гиперэкстензия",g:"Спина",e:"Тренажёр",ic:"hyper"},
-  {n:"Приседания",g:"Ноги",e:"Штанга",ic:"squat"},{n:"Жим ногами",g:"Ноги",e:"Тренажёр",ic:"legpress"},{n:"Выпады",g:"Ноги",e:"Без веса",ic:"lunge"},{n:"Выпады с гантелями",g:"Ноги",e:"Гантели",ic:"dblunge"},{n:"Румынская тяга",g:"Ноги",e:"Штанга",ic:"rdl"},{n:"Сгибание ног",g:"Ноги",e:"Тренажёр",ic:"legcurl"},{n:"Разгибание ног",g:"Ноги",e:"Тренажёр",ic:"legext"},{n:"Икры стоя",g:"Ноги",e:"Тренажёр",ic:"calf"},{n:"Болгарские выпады",g:"Ноги",e:"Гантели",ic:"bulg"},{n:"Ягодичный мост",g:"Ноги",e:"Без веса",ic:"bridge"},{n:"Сумо-приседания",g:"Ноги",e:"Гантели",ic:"sumo"},
-  {n:"Жим штанги стоя",g:"Плечи",e:"Штанга",ic:"ohp"},{n:"Жим гантелей стоя",g:"Плечи",e:"Гантели",ic:"dbohp"},{n:"Жим Арнольда",g:"Плечи",e:"Гантели",ic:"arnold"},{n:"Махи в стороны",g:"Плечи",e:"Гантели",ic:"lateral"},{n:"Махи вперёд",g:"Плечи",e:"Гантели",ic:"front"},{n:"Тяга к подбородку",g:"Плечи",e:"Штанга",ic:"upright"},{n:"Обратные разводки",g:"Плечи",e:"Гантели",ic:"revfly"},
-  {n:"Сгибание на бицепс",g:"Руки",e:"Штанга",ic:"curl"},{n:"Сгибание с гантелями",g:"Руки",e:"Гантели",ic:"dbcurl"},{n:"Молотки",g:"Руки",e:"Гантели",ic:"hammer"},{n:"Сгибание на блоке",g:"Руки",e:"Тренажёр",ic:"cablecurl"},{n:"Французский жим",g:"Руки",e:"Штанга",ic:"skull"},{n:"Разгибание на блоке",g:"Руки",e:"Тренажёр",ic:"pushdown"},{n:"Жим узким хватом",g:"Руки",e:"Штанга",ic:"cgbp"},{n:"Разгибание с гантелью",g:"Руки",e:"Гантели",ic:"dbext"},
-  {n:"Планка",g:"Кор",e:"Без веса",ic:"plank"},{n:"Боковая планка",g:"Кор",e:"Без веса",ic:"sideplank"},{n:"Скручивания",g:"Кор",e:"Без веса",ic:"crunch"},{n:"Подъём ног лёжа",g:"Кор",e:"Без веса",ic:"legraise"},{n:"Велосипед",g:"Кор",e:"Без веса",ic:"bicycle"},{n:"Русский твист",g:"Кор",e:"Без веса",ic:"twist"},{n:"Подъём ног в висе",g:"Кор",e:"Без веса",ic:"hangraise"},{n:"Ролик для пресса",g:"Кор",e:"Без веса",ic:"abwheel"},
-  {n:"Бёрпи",g:"Кардио",e:"Без веса",ic:"burpee"},{n:"Прыжки на месте",g:"Кардио",e:"Без веса",ic:"jj"},{n:"Скалолаз",g:"Кардио",e:"Без веса",ic:"climber"},{n:"Прыжки со скакалкой",g:"Кардио",e:"Без веса",ic:"jumprope"},
-  {n:"Swing гири",g:"Функцио",e:"Гантели",ic:"kbswing"},{n:"Рывок гири",g:"Функцио",e:"Гантели",ic:"kbsnatch"},{n:"Фермерская прогулка",g:"Функцио",e:"Гантели",ic:"farmer"},
-];
-const GROUPS = {};
-EXLIB.forEach(e=>{if(!GROUPS[e.g])GROUPS[e.g]=[];GROUPS[e.g].push(e.n);});
-const exByName = {};
-EXLIB.forEach(e=>{exByName[e.n]=e;});
-
-const PROGRAMS = [
-  {id:"s5x5",cat:"Силовые",name:"Силовая 5×5",desc:"База для начинающих",weeks:12,about:"Классическая программа для начинающих. 3 базовых движения: приседания, жим лёжа, становая тяга. Прогрессия: +2.5 кг на верх, +5 кг на низ каждую тренировку.",days:[{name:"Силовая А",exercises:["Приседания","Жим лёжа","Тяга штанги в наклоне"],sets:5,reps:5},{name:"Силовая Б",exercises:["Приседания","Жим штанги стоя","Становая тяга"],sets:5,reps:5}]},
-  {id:"531",cat:"Силовые",name:"5/3/1 Вендлера",desc:"4-недельный цикл от % макс.",weeks:16,about:"Одна из самых популярных силовых программ. 4-недельный цикл с разными процентами от 1RM.",calc531:true,days:[{name:"Жим лёжа",exercises:["Жим лёжа","Жим под углом","Разводка гантелей"],sets:3,reps:5,note:"65%×5 / 75%×5 / 85%×5+"},{name:"Приседания",exercises:["Приседания","Жим ногами","Румынская тяга"],sets:3,reps:5,note:"65%×5 / 75%×5 / 85%×5+"},{name:"Становая тяга",exercises:["Становая тяга","Тяга штанги в наклоне","Подтягивания"],sets:3,reps:5,note:"65%×5 / 75%×5 / 85%×5+"},{name:"Жим стоя",exercises:["Жим штанги стоя","Жим Арнольда","Махи в стороны"],sets:3,reps:5,note:"65%×5 / 75%×5 / 85%×5+"}]},
-  {id:"ppl",cat:"Масса",name:"Жим / Тяга / Ноги",desc:"3-дневная классика",weeks:12,about:"Push/Pull/Legs — самый популярный сплит для массы.",days:[{name:"День жима",exercises:["Жим лёжа","Жим штанги стоя","Жим под углом","Разводка гантелей","Французский жим"],sets:4,reps:10},{name:"День тяги",exercises:["Становая тяга","Подтягивания","Тяга штанги в наклоне","Тяга верхнего блока","Сгибание на бицепс"],sets:4,reps:10},{name:"День ног",exercises:["Приседания","Жим ногами","Румынская тяга","Выпады","Икры стоя"],sets:4,reps:12}]},
-  {id:"bro",cat:"Масса",name:"Сплит по мышцам",desc:"5 дней, одна мышца в день",weeks:12,about:"Классический бро-сплит.",days:[{name:"Грудь",exercises:["Жим лёжа","Жим под углом","Разводка гантелей","Кроссовер","Отжимания на брусьях"],sets:4,reps:10},{name:"Спина",exercises:["Становая тяга","Подтягивания","Тяга штанги в наклоне","Тяга верхнего блока","Шраги"],sets:4,reps:10},{name:"Ноги",exercises:["Приседания","Жим ногами","Румынская тяга","Сгибание ног","Икры стоя"],sets:4,reps:12},{name:"Плечи",exercises:["Жим штанги стоя","Жим Арнольда","Махи в стороны","Тяга к подбородку","Махи вперёд"],sets:4,reps:12},{name:"Руки",exercises:["Сгибание на бицепс","Французский жим","Молотки","Разгибание на блоке","Жим узким хватом"],sets:4,reps:12}]},
-  {id:"fb",cat:"Всё тело",name:"Всё тело 3×",desc:"3 раза в неделю",weeks:8,about:"Каждая тренировка прорабатывает всё тело.",days:[{name:"Всё тело А",exercises:["Приседания","Жим лёжа","Тяга штанги в наклоне","Жим штанги стоя","Планка"],sets:3,reps:10},{name:"Всё тело Б",exercises:["Румынская тяга","Жим гантелей лёжа","Подтягивания","Махи в стороны","Скручивания"],sets:3,reps:12}]},
-  {id:"tab",cat:"Интенсивные",name:"Табата",desc:"20с работа / 10с отдых × 8",weeks:4,about:"20 секунд максимальной интенсивности + 10 секунд отдыха × 8 раундов.",days:[{name:"Табата — Всё тело",exercises:["Приседания","Отжимания","Выпады","Планка","Скручивания","Велосипед"],sets:8,reps:20,note:"20с макс. темп / 10с отдых"}]},
-];
-
-const ACHIEVEMENTS = [
-  {id:"w1",icon:"🎯",name:"Первая тренировка",check:w=>w.length>=1},
-  {id:"w5",icon:"🔥",name:"5 тренировок",check:w=>w.length>=5},
-  {id:"w10",icon:"💪",name:"10 тренировок",check:w=>w.length>=10},
-  {id:"w25",icon:"🏆",name:"25 тренировок",check:w=>w.length>=25},
-  {id:"v100",icon:"⚡",name:"100 кг за тренировку",check:w=>w.some(x=>volOf(x)>=100)},
-  {id:"v1k",icon:"🌟",name:"1000 кг за тренировку",check:w=>w.some(x=>volOf(x)>=1000)},
-  {id:"s3",icon:"🔆",name:"Стрик 3 дня",check:(_,s)=>s>=3},
-  {id:"s7",icon:"☀️",name:"Стрик 7 дней",check:(_,s)=>s>=7},
-  {id:"p5",icon:"🥇",name:"5 личных рекордов",check:(_,__,p)=>Object.keys(p).length>=5},
-  {id:"p10",icon:"👑",name:"10 личных рекордов",check:(_,__,p)=>Object.keys(p).length>=10},
-];
-
-const volOf = w=>(w.exercises||[]).reduce((s,ex)=>s+(ex.sets||[]).reduce((ss,st)=>ss+(st.w||0)*(st.r||0),0),0);
-const fmtDate  = d=>new Date(d).toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
-const fmtDateShort = d=>new Date(d).toLocaleDateString("ru-RU",{day:"numeric",month:"short"});
-const fmtDur   = s=>{const m=Math.floor(s/60),sc=s%60;return m>0?`${m}м ${sc}с`:`${sc}с`;};
-const fmtClock = s=>`${Math.floor(s/60).toString().padStart(2,"0")}:${(s%60).toString().padStart(2,"0")}`;
-const weekOf   = d=>{const dt=new Date(d);dt.setHours(0,0,0,0);dt.setDate(dt.getDate()-dt.getDay()+1);return dt.getTime();};
-const weekLbl  = k=>{const n=weekOf(Date.now());return k===n?"Эта неделя":k===n-604800000?"Прошлая неделя":fmtDateShort(+k);};
-const calc1RM  = (w,r)=>r===1?w:Math.round(w/(1.0278-0.0278*r));
-const getMuscles = names=>{const s=new Set();names.forEach(n=>{const e=exByName[n];if(e)s.add(e.g);});return[...s];};
-const calcStreak = ws=>{
-  if(!ws.length)return 0;
-  const days=[...new Set(ws.map(w=>new Date(w.date).toDateString()))].sort((a,b)=>new Date(b)-new Date(a));
-  if(days[0]!==new Date().toDateString())return 0;
-  let s=1;
-  for(let i=1;i<days.length;i++){if(Math.round((new Date(days[i-1])-new Date(days[i]))/86400000)===1)s++;else break;}
-  return s;
-};
-
-function beep(){try{const ctx=new(window.AudioContext||window.webkitAudioContext)();[0,160,320].forEach(d=>{const o=ctx.createOscillator(),g=ctx.createGain();o.connect(g);g.connect(ctx.destination);o.frequency.value=880;g.gain.value=0.3;o.start(ctx.currentTime+d/1000);o.stop(ctx.currentTime+d/1000+0.13);});}catch(e){}}
-
-// localStorage вместо window.storage для GitHub Pages
-const db={
-  get:async k=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):null;}catch(e){return null;}},
-  set:async(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}},
-  del:async k=>{try{localStorage.removeItem(k);}catch(e){}}
-};
-
-function Btn({T,children,onClick,v="dark",style={},disabled=false}){
-  const vs={accent:{background:T.accent,color:"#000"},dark:{background:T.card,color:T.text},ghost:{background:"none",color:T.muted,border:`1px solid ${T.border}`},danger:{background:"none",color:T.red,border:`1px solid ${T.red}`}};
-  return <button onClick={disabled?undefined:onClick} style={{width:"100%",padding:"15px",fontSize:15,fontWeight:600,borderRadius:16,border:"none",cursor:disabled?"not-allowed":"pointer",display:"block",fontFamily:"inherit",textAlign:"center",...(vs[v]||vs.dark),...style,opacity:disabled?.4:1}}>{children}</button>;
-}
-function SmBtn({T,onClick,children,accent=false,danger=false,style={}}){
-  return <button onClick={onClick} style={{background:danger?T.red:accent?T.accent:T.card2,color:danger?"#fff":accent?"#000":T.text,border:accent||danger?"none":`1px solid ${T.border}`,borderRadius:10,padding:"8px 13px",fontWeight:700,fontSize:13,cursor:"pointer",whiteSpace:"nowrap",fontFamily:"inherit",...style}}>{children}</button>;
-}
-function PmBtn({T,onClick,ch}){
-  return <button onClick={onClick} style={{background:T.card2,color:T.text,border:`1px solid ${T.border}`,borderRadius:10,width:42,height:46,fontSize:20,cursor:"pointer",flexShrink:0,display:"flex",alignItems:"center",justifyContent:"center",fontFamily:"inherit"}}>{ch}</button>;
-}
-function GStyle({T}){
-  return <style>{`*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}input[type=number],input[type=text],textarea{background:${T.card2};color:${T.text};border:1px solid ${T.border};border-radius:12px;padding:12px 14px;font-size:16px;width:100%;outline:none;-moz-appearance:textfield;font-family:inherit;}input::-webkit-outer-spin-button,input::-webkit-inner-spin-button{-webkit-appearance:none;}input:focus,textarea:focus{border-color:${T.accent};}textarea{resize:none;line-height:1.5;}.pe{animation:fu .2s ease both;}@keyframes fu{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}`}</style>;
-}
-
-function AppIcon({size=48}){
-  return (
-    <svg width={size} height={size} viewBox="0 0 100 100" style={{borderRadius:size*0.22,flexShrink:0}}>
-      <rect width="100" height="100" fill="#111" rx="22"/>
-      <defs><linearGradient id="fgrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#FFD700"/><stop offset="100%" stopColor="#B8860B"/></linearGradient></defs>
-      <text x="50" y="75" textAnchor="middle" fontFamily="Georgia,serif" fontWeight="bold" fontSize="72" fill="url(#fgrad)">F</text>
-    </svg>
-  );
-}
-
-function BodyMap({sex="male",active=[],size=160}){
-  const vW=200, vH=420;
-  const female = sex==="female";
-  const sil = [
-    {t:"e", cx:100, cy:28, rx:21, ry:24},
-    {t:"p", d:"M91,50 L109,50 L111,68 L89,68 Z"},
-    {t:"p", d:female?"M68,66 L132,66 C142,68 146,76 145,90 L143,155 C143,168 136,180 124,185 L118,202 L82,202 L76,185 C64,180 57,168 57,155 L55,90 C54,76 58,68 68,66 Z":"M70,66 L130,66 C140,68 144,76 143,88 L141,155 C141,166 134,178 122,183 L116,200 L84,200 L78,183 C66,178 59,166 59,155 L57,88 C56,76 60,68 70,66 Z"},
-    {t:"p", d:"M55,70 C45,68 37,78 36,94 L34,148 C34,155 39,160 45,160 L61,160 C67,157 69,151 68,145 L66,80 C65,73 60,70 55,70 Z"},
-    {t:"p", d:"M145,70 C155,68 163,78 164,94 L166,148 C166,155 161,160 155,160 L139,160 C133,157 131,151 132,145 L134,80 C135,73 140,70 145,70 Z"},
-    {t:"p", d:"M35,163 L67,163 L65,208 C64,214 59,218 54,218 L47,218 C42,218 36,214 35,208 Z"},
-    {t:"p", d:"M133,163 L165,163 L165,208 C166,214 160,218 155,218 L146,218 C141,218 136,214 135,208 Z"},
-    {t:"p", d:female?"M62,204 C56,206 52,213 52,220 L54,278 C54,286 60,292 67,292 L92,292 C99,290 103,283 102,276 L100,220 C99,211 93,204 86,204 Z":"M64,202 C58,204 54,211 54,218 L56,276 C56,284 62,290 69,290 L92,290 C99,288 103,281 102,274 L100,218 C99,209 93,202 86,202 Z"},
-    {t:"p", d:female?"M138,204 C144,206 148,213 148,220 L146,278 C146,286 140,292 133,292 L108,292 C101,290 97,283 98,276 L100,220 C101,211 107,204 114,204 Z":"M136,202 C142,204 146,211 146,218 L144,276 C144,284 138,290 131,290 L108,290 C101,288 97,281 98,274 L100,218 C101,209 107,202 114,202 Z"},
-    {t:"p", d:"M55,294 L98,294 L96,368 C95,374 90,378 85,378 L73,378 C68,378 62,374 61,368 Z"},
-    {t:"p", d:"M102,294 L145,294 L139,368 C138,374 132,378 127,378 L115,378 C110,378 105,374 104,368 Z"},
-  ];
-  const muscleDefs = {
-    "Грудь":["M78,78 C68,76 61,87 62,105 C63,118 74,126 88,121 C95,115 96,101 92,87 Z","M122,78 C132,76 139,87 138,105 C137,118 126,126 112,121 C105,115 104,101 108,87 Z"],
-    "Спина":["M80,68 C75,66 68,69 64,76 C61,83 65,90 72,89 L82,83 Z","M120,68 C125,66 132,69 136,76 C139,83 135,90 128,89 L118,83 Z","M57,94 C53,104 52,126 56,142 C59,150 67,153 73,147 C70,130 63,110 57,94 Z","M143,94 C147,104 148,126 144,142 C141,150 133,153 127,147 C130,130 137,110 143,94 Z"],
-    "Плечи":["M55,68 C44,65 36,77 38,95 C40,108 51,113 61,108 C69,101 71,86 65,75 Z","M145,68 C156,65 164,77 162,95 C160,108 149,113 139,108 C131,101 129,86 135,75 Z"],
-    "Руки":["M38,97 C34,109 34,130 38,143 C43,154 56,156 63,147 C67,136 66,114 61,101 Z","M162,97 C166,109 166,130 162,143 C157,154 144,156 137,147 C133,136 134,114 139,101 Z","M36,167 L65,167 L62,206 C61,211 56,215 51,215 L47,215 C42,215 37,211 36,206 Z","M135,167 L164,167 L164,206 C165,211 160,215 155,215 L151,215 C146,215 140,211 140,206 Z"],
-    "Кор":["M80,124 L97,124 L97,141 C95,143 82,143 80,141 Z","M103,124 L120,124 L120,141 C118,143 105,143 103,141 Z","M78,145 L97,145 L97,162 C95,164 80,164 78,162 Z","M103,145 L122,145 L122,162 C120,164 105,164 103,162 Z","M80,166 L120,166 L118,180 C116,183 84,183 82,180 Z"],
-    "Ноги":["M82,207 C78,216 77,244 79,264 C81,275 88,279 94,275 C98,265 98,240 95,215 Z","M56,220 C52,234 52,258 56,272 C60,281 68,284 74,278 C70,260 66,238 62,218 Z","M106,207 C110,216 113,244 111,264 C109,275 102,279 96,275 C92,265 102,240 105,215 Z","M144,220 C148,234 148,258 144,272 C140,281 132,284 126,278 C130,260 134,238 138,218 Z","M58,300 C55,314 55,336 59,352 C63,362 72,364 79,359 C84,349 85,328 82,308 Z","M142,300 C145,314 145,336 141,352 C137,362 128,364 121,359 C116,349 115,328 118,308 Z"],
-    "Кардио":[],"Функцио":[]
-  };
-  return (
-    <svg viewBox={`0 0 ${vW} ${vH}`} width={size} height={size*(vH/vW)} style={{display:"block",margin:"0 auto"}}>
-      {sil.map((p,i)=>p.t==="e"?<ellipse key={i} cx={p.cx} cy={p.cy} rx={p.rx} ry={p.ry} fill="#252525" stroke="#383838" strokeWidth="1"/>:<path key={i} d={p.d} fill="#252525" stroke="#383838" strokeWidth="1"/>)}
-      {Object.entries(muscleDefs).map(([grp,paths])=>{const on=active.includes(grp),col=GC[grp]||"#888";return paths.map((d,i)=><path key={grp+i} d={d} fill={on?col+"bb":col+"20"} stroke={on?col:col+"50"} strokeWidth={on?1.5:0.5} style={{transition:"fill .3s"}}/>);})}
-    </svg>
-  );
-}
-
-function ExIcon({ic,grp,size=52}){
-  const col=GC[grp]||"#888";
-  const def=<g><ellipse cx="24" cy="10" rx="5" ry="5" fill="#666"/><line x1="24" y1="15" x2="24" y2="30" stroke="#666" strokeWidth="3" strokeLinecap="round"/><line x1="14" y1="20" x2="34" y2="20" stroke="#666" strokeWidth="2.5" strokeLinecap="round"/><circle cx="24" cy="22" r="7" fill={col} opacity=".35"/></g>;
-  const icons={
-    bench:<g><rect x="4" y="30" width="40" height="3" rx="1.5" fill="#555"/><ellipse cx="24" cy="22" rx="5" ry="5" fill="#666"/><line x1="10" y1="28" x2="38" y2="28" stroke="#888" strokeWidth="2.5" strokeLinecap="round"/><rect x="6" y="26" width="4" height="4" rx="1" fill={col}/><rect x="38" y="26" width="4" height="4" rx="1" fill={col}/></g>,
-    dead:<g><ellipse cx="24" cy="8" rx="5" ry="5" fill="#666"/><line x1="24" y1="13" x2="24" y2="28" stroke="#666" strokeWidth="3" strokeLinecap="round"/><line x1="10" y1="38" x2="38" y2="38" stroke="#888" strokeWidth="2.5" strokeLinecap="round"/><rect x="6" y="36" width="5" height="4" rx="1" fill={col}/><rect x="37" y="36" width="5" height="4" rx="1" fill={col}/></g>,
-    squat:<g><ellipse cx="24" cy="8" rx="5" ry="5" fill="#666"/><line x1="10" y1="18" x2="38" y2="18" stroke="#888" strokeWidth="2.5" strokeLinecap="round"/><rect x="6" y="16" width="5" height="4" rx="1" fill={col}/><rect x="37" y="16" width="5" height="4" rx="1" fill={col}/><line x1="24" y1="22" x2="16" y2="38" stroke="#666" strokeWidth="3" strokeLinecap="round"/><line x1="24" y1="22" x2="32" y2="38" stroke="#666" strokeWidth="3" strokeLinecap="round"/></g>,
-    pullup:<g><rect x="4" y="4" width="40" height="4" rx="2" fill="#555"/><ellipse cx="24" cy="17" rx="5" ry="5" fill="#666"/><line x1="24" y1="22" x2="24" y2="34" stroke="#666" strokeWidth="3" strokeLinecap="round"/><line x1="24" y1="34" x2="18" y2="44" stroke="#666" strokeWidth="2.5" strokeLinecap="round"/><line x1="24" y1="34" x2="30" y2="44" stroke="#666" strokeWidth="2.5" strokeLinecap="round"/></g>,
-    ohp:<g><ellipse cx="24" cy="10" rx="5" ry="5" fill="#666"/><line x1="8" y1="20" x2="40" y2="20" stroke="#888" strokeWidth="2.5" strokeLinecap="round"/><rect x="4" y="18" width="5" height="4" rx="1" fill={col}/><rect x="39" y="18" width="5" height="4" rx="1" fill={col}/><line x1="24" y1="28" x2="16" y2="40" stroke="#666" strokeWidth="2.5" strokeLinecap="round"/><line x1="24" y1="28" x2="32" y2="40" stroke="#666" strokeWidth="2.5" strokeLinecap="round"/></g>,
-    curl:<g><ellipse cx="24" cy="8" rx="5" ry="5" fill="#666"/><line x1="10" y1="32" x2="38" y2="32" stroke="#888" strokeWidth="2.5" strokeLinecap="round"/><rect x="6" y="30" width="5" height="4" rx="1" fill={col}/><rect x="37" y="30" width="5" height="4" rx="1" fill={col}/></g>,
-    plank:<g><ellipse cx="10" cy="20" rx="5" ry="5" fill="#666"/><line x1="10" y1="25" x2="40" y2="25" stroke="#666" strokeWidth="4" strokeLinecap="round"/><rect x="14" y="22" width="20" height="5" rx="2" fill={col} opacity=".85"/></g>,
-    lunge:<g><ellipse cx="20" cy="8" rx="5" ry="5" fill="#666"/><line x1="20" y1="13" x2="22" y2="26" stroke="#666" strokeWidth="3" strokeLinecap="round"/><line x1="22" y1="26" x2="12" y2="40" stroke="#666" strokeWidth="2.5" strokeLinecap="round"/><line x1="22" y1="26" x2="34" y2="32" stroke="#666" strokeWidth="2.5" strokeLinecap="round"/></g>,
-  };
-  return (
-    <div style={{width:size,height:size,borderRadius:12,background:col+"18",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0,border:`1px solid ${col}33`}}>
-      <svg viewBox="0 0 48 48" width={size-8} height={size-8}>{icons[ic]||def}</svg>
-    </div>
-  );
-}
-
-function ExRow({ex,selected,onToggle,T}){
-  const col=GC[ex.g]||"#888";
-  const eqIco={"Штанга":"🏋️","Гантели":"💪","Тренажёр":"⚙️","Без веса":"🤸"};
-  return (
-    <div onClick={onToggle} style={{display:"flex",alignItems:"center",gap:12,padding:"10px 16px",cursor:"pointer",background:selected?col+"15":"transparent",borderBottom:`1px solid ${T.border}`}}>
-      <ExIcon ic={ex.ic} grp={ex.g} size={52}/>
-      <div style={{flex:1,minWidth:0}}>
-        <div style={{fontSize:15,fontWeight:selected?700:500,color:selected?col:T.text,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{ex.n}</div>
-        <div style={{fontSize:12,color:T.muted,marginTop:2}}>{ex.g} · {eqIco[ex.e]||""} {ex.e}</div>
-      </div>
-      <div style={{width:26,height:26,borderRadius:"50%",border:`2px solid ${selected?col:T.border}`,background:selected?col:"transparent",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-        {selected&&<span style={{color:"#000",fontSize:12,fontWeight:800}}>✓</span>}
-      </div>
-    </div>
-  );
-}
-
-function Calc531({T}){
-  const [w,setW]=useState(""), [r,setR]=useState("");
-  const orm=w&&r?calc1RM(parseFloat(w),parseInt(r)):null;
-  const weeks=[{n:"Неделя 1",sets:[{pct:65,reps:"5"},{pct:75,reps:"5"},{pct:85,reps:"5+"}]},{n:"Неделя 2",sets:[{pct:70,reps:"3"},{pct:80,reps:"3"},{pct:90,reps:"3+"}]},{n:"Неделя 3",sets:[{pct:75,reps:"5"},{pct:85,reps:"3"},{pct:95,reps:"1+"}]},{n:"Неделя 4 — Разгрузка",sets:[{pct:40,reps:"5"},{pct:50,reps:"5"},{pct:60,reps:"5"}]}];
-  return (
-    <div style={{background:T.card2,borderRadius:14,padding:"14px",marginBottom:16}}>
-      <div style={{fontSize:13,fontWeight:700,color:T.accent,marginBottom:10}}>🧮 Калькулятор весов 5/3/1</div>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:10}}>
-        <div><div style={{fontSize:11,color:T.muted,marginBottom:5}}>Рабочий вес (кг)</div><input type="number" placeholder="80" value={w} onChange={e=>setW(e.target.value)}/></div>
-        <div><div style={{fontSize:11,color:T.muted,marginBottom:5}}>Повторения</div><input type="number" placeholder="5" value={r} onChange={e=>setR(e.target.value)}/></div>
-      </div>
-      {orm&&<><div style={{textAlign:"center",marginBottom:12}}><span style={{fontSize:12,color:T.muted}}>Расчётный 1RM: </span><span style={{fontSize:20,fontWeight:800,color:T.accent}}>{orm} кг</span></div>
-        {weeks.map((wk,wi)=>(<div key={wi} style={{marginBottom:10}}><div style={{fontSize:12,fontWeight:700,color:wi===3?T.muted:T.text,marginBottom:6}}>{wk.n}</div><div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:6}}>{wk.sets.map((s,si)=>(<div key={si} style={{background:T.card,borderRadius:10,padding:"8px",textAlign:"center"}}><div style={{fontSize:11,color:T.muted,marginBottom:2}}>{s.pct}%</div><div style={{fontSize:16,fontWeight:800,color:T.accent}}>{Math.round(orm*s.pct/100/2.5)*2.5} кг</div><div style={{fontSize:11,color:T.muted}}>× {s.reps}</div></div>))}</div></div>))}</>}
-    </div>
-  );
-}
-
-function MuscleBuilder({T,group,exercises,onStart}){
-  const [sel,setSel]=useState([]);
-  const [sets,setSets]=useState(3);
-  const [reps,setReps]=useState(10);
-  return (
-    <div>
-      <div style={{display:"flex",flexWrap:"wrap",gap:8,marginBottom:14}}>
-        {exercises.map(ex=>(<button key={ex} onClick={()=>setSel(s=>s.includes(ex)?s.filter(e=>e!==ex):[...s,ex])} style={{padding:"9px 14px",borderRadius:12,border:`1px solid ${sel.includes(ex)?GC[group]:T.border}`,background:sel.includes(ex)?GC[group]+"22":T.card2,color:sel.includes(ex)?GC[group]:T.muted2,fontSize:13,cursor:"pointer",fontWeight:sel.includes(ex)?700:400,fontFamily:"inherit"}}>{ex}</button>))}
-      </div>
-      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:14}}>
-        {[["Подходов",sets,setSets,1,8],["Повторений",reps,setReps,3,30]].map(([l,v,fn,mn,mx])=>(<div key={l} style={{background:T.card2,borderRadius:12,padding:"10px 12px"}}><div style={{fontSize:11,color:T.muted,marginBottom:6}}>{l}</div><div style={{display:"flex",alignItems:"center",gap:8}}><PmBtn T={T} onClick={()=>fn(x=>Math.max(mn,x-1))} ch="−"/><span style={{flex:1,textAlign:"center",fontWeight:800,fontSize:18}}>{v}</span><PmBtn T={T} onClick={()=>fn(x=>Math.min(mx,x+1))} ch="+"/></div></div>))}
-      </div>
-      <Btn T={T} v={sel.length?"accent":"ghost"} disabled={!sel.length} onClick={()=>onStart({name:`${group} — тренировка`,exercises:sel,sets,reps})}>{sel.length?`Начать (${sel.length} упр)`:"Выбери упражнения"}</Btn>
-    </div>
-  );
-}
-
-function LineChart({T,points}){
-  if(points.length<2)return<div style={{color:T.muted,textAlign:"center",padding:"20px 0",fontSize:13}}>Нужно больше данных</div>;
-  const W=300,H=130,PL=32,PR=12,PT=22,PB=26;
-  const vals=points.map(p=>p.max),mn=Math.min(...vals),mx=Math.max(...vals),rng=mx-mn||1;
-  const cx=i=>PL+(i/(points.length-1))*(W-PL-PR);
-  const cy=v=>PT+(1-(v-mn)/rng)*(H-PT-PB);
-  const path=points.map((p,i)=>`${i===0?"M":"L"}${cx(i).toFixed(1)},${cy(p.max).toFixed(1)}`).join(" ");
-  const area=path+` L${cx(points.length-1).toFixed(1)},${H-PB} L${cx(0).toFixed(1)},${H-PB} Z`;
-  return (
-    <svg viewBox={`0 0 ${W} ${H}`} style={{width:"100%",height:"auto"}}>
-      <defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={T.accent} stopOpacity="0.3"/><stop offset="100%" stopColor={T.accent} stopOpacity="0"/></linearGradient></defs>
-      <line x1={PL} y1={PT} x2={PL} y2={H-PB} stroke={T.border} strokeWidth="1"/>
-      <line x1={PL} y1={H-PB} x2={W-PR} y2={H-PB} stroke={T.border} strokeWidth="1"/>
-      <text x={PL-4} y={PT+4} fill={T.muted} fontSize="9" textAnchor="end">{mx}</text>
-      <text x={PL-4} y={H-PB+4} fill={T.muted} fontSize="9" textAnchor="end">{mn}</text>
-      <path d={area} fill="url(#lg1)"/>
-      <path d={path} fill="none" stroke={T.accent} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round"/>
-      {points.map((p,i)=>(<g key={i}><circle cx={cx(i)} cy={cy(p.max)} r="4" fill={T.bg} stroke={T.accent} strokeWidth="2"/><text x={cx(i)} y={cy(p.max)-9} fill={T.text} fontSize="10" textAnchor="middle" fontWeight="700">{p.max}</text></g>))}
-    </svg>
-  );
-}
-
-function App(){
-  const [page,setPage]=useState("home");
-  const [workouts,setWorkouts]=useState([]);
-  const [prs,setPrs]=useState({});
-  const [settings,setSettings]=useState({name:"Атлет",unit:"кг",theme:sysPref(),sex:"male"});
-  const [draft,setDraft]=useState(null);
-  const [chat,setChat]=useState([]);
-  const [onboarded,setOnboarded]=useState(false);
-  const [activeProg,setActiveProg]=useState(null);
-  const [restTimer,setRestTimer]=useState(null);
-  const [restOn,setRestOn]=useState(false);
-  const [restDur,setRestDur]=useState(90);
-  const [wDur,setWDur]=useState(0);
-  const [wOn,setWOn]=useState(false);
-  const [finishModal,setFinishModal]=useState(false);
-  const tRef=useRef(null),wRef=useRef(null);
-  const T=settings.theme==="light"?LIGHT:DARK;
-
-  useEffect(()=>{
-    db.get("workouts").then(v=>{if(Array.isArray(v))setWorkouts(v);});
-    db.get("prs").then(v=>{if(v&&typeof v==="object")setPrs(v);});
-    db.get("settings").then(v=>{if(v?.theme)setSettings(s=>({...s,...v}));});
-    db.get("draft").then(v=>{if(v?.date)setDraft(v);});
-    db.get("chat").then(v=>{if(Array.isArray(v))setChat(v);});
-    db.get("onboarded").then(v=>{setOnboarded(!!v);});
-    db.get("activeProg").then(v=>{if(v)setActiveProg(v);});
-  },[]);
-
-  useEffect(()=>{db.set("draft",draft);},[draft]);
-  useEffect(()=>{if(chat.length)db.set("chat",chat.slice(-40));},[chat]);
-  useEffect(()=>{clearInterval(tRef.current);if(restOn)tRef.current=setInterval(()=>setRestTimer(t=>{if(t<=1){setRestOn(false);beep();return 0;}return t-1;}),1000);return()=>clearInterval(tRef.current);},[restOn]);
-  useEffect(()=>{clearInterval(wRef.current);if(wOn)wRef.current=setInterval(()=>setWDur(d=>d+1),1000);return()=>clearInterval(wRef.current);},[wOn]);
-
-  function saveW(u){setWorkouts(u);db.set("workouts",u);}
-  function saveP(u){setPrs(u);db.set("prs",u);}
-  function saveS(s){setSettings(s);db.set("settings",s);}
-  function saveAP(p){setActiveProg(p);db.set("activeProg",p);}
-  function finishOnboarding(data){saveS({...settings,...data});setOnboarded(true);db.set("onboarded",true);}
-  function startActiveProg(progId){saveAP({progId,week:1,dayIdx:0,startDate:Date.now()});}
-  function advanceActiveProg(){if(!activeProg)return;const prog=PROGRAMS.find(p=>p.id===activeProg.progId);if(!prog)return;const nd=activeProg.dayIdx+1;if(nd>=prog.days.length){const nw=activeProg.week+1;saveAP(nw>prog.weeks?{...activeProg,done:true}:{...activeProg,week:nw,dayIdx:0});}else saveAP({...activeProg,dayIdx:nd});}
-  function startWorkout(tmpl=null,fromActive=false){const exs=tmpl?tmpl.exercises.map(n=>({name:n,sets:[],plan:{sets:tmpl.sets,reps:tmpl.reps}})):[];setDraft({date:Date.now(),exercises:exs,note:"",fromActive});setWDur(0);setWOn(true);setRestTimer(null);setRestOn(false);setPage("workout");}
-  function resumeWorkout(){setWOn(true);setPage("workout");}
-  function discardDraft(){setDraft(null);db.del("draft");setPage("home");}
-  function addEx(n){setDraft(d=>({...d,exercises:[...d.exercises,{name:n,sets:[],plan:null}]}));}
-  function moveEx(ei,dir){setDraft(d=>{const exs=[...d.exercises],ni=ei+dir;if(ni<0||ni>=exs.length)return d;[exs[ei],exs[ni]]=[exs[ni],exs[ei]];return{...d,exercises:exs};});}
-  function addSet(ei,w,r){const wt=parseFloat(w)||0,rp=parseInt(r)||0;if(!wt||!rp)return false;setDraft(d=>({...d,exercises:d.exercises.map((ex,i)=>i===ei?{...ex,sets:[...ex.sets,{w:wt,r:rp}]}:ex)}));const nm=draft.exercises[ei].name;if(wt>(prs[nm]||0)){saveP({...prs,[nm]:wt});}setRestTimer(restDur);setRestOn(true);return true;}
-  function editSet(ei,si,w,r){setDraft(d=>({...d,exercises:d.exercises.map((ex,i)=>i===ei?{...ex,sets:ex.sets.map((s,j)=>j===si?{w:parseFloat(w)||0,r:parseInt(r)||0}:s)}:ex)}));}
-  function removeSet(ei,si){setDraft(d=>({...d,exercises:d.exercises.map((ex,i)=>i===ei?{...ex,sets:ex.sets.filter((_,j)=>j!==si)}:ex)}));}
-  function removeEx(ei){setDraft(d=>({...d,exercises:d.exercises.filter((_,i)=>i!==ei)}));}
-  function setNote(n){setDraft(d=>({...d,note:n}));}
-  function confirmFinish(){if(draft?.exercises?.length>0){saveW([{...draft,duration:wDur},...workouts]);}if(draft?.fromActive)advanceActiveProg();setDraft(null);db.del("draft");setWOn(false);setWDur(0);setRestOn(false);setRestTimer(null);setFinishModal(false);setPage("home");}
-  function exportData(){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({workouts,prs},null,2)],{type:"application/json"}));a.download="ironlog.json";a.click();}
-
-  const curVol=draft?volOf(draft):0;
-  const streak=calcStreak(workouts);
-  const thisWeek=workouts.filter(w=>weekOf(w.date)===weekOf(Date.now()));
-  const weekVol=Math.round(thisWeek.reduce((s,w)=>s+volOf(w),0));
-  const P={T,settings,workouts,prs,draft,restTimer,restOn,restDur,wDur,curVol,streak,chat,setChat,activeProg,setRestDur,addEx,moveEx,addSet,editSet,removeSet,removeEx,setNote,startWorkout,resumeWorkout,discardDraft,startActiveProg,saveAP,saveSettings:saveS,exportData,volOf,go:setPage,requestFinish:()=>setFinishModal(true),startRest:()=>{setRestTimer(restDur);setRestOn(true);},stopRest:()=>{setRestOn(false);setRestTimer(null);}};
-
-  if(!onboarded)return <Onboarding T={T} onDone={finishOnboarding}/>;
-  return (
-    <div style={{background:T.bg,minHeight:"100vh",color:T.text,fontFamily:"system-ui,sans-serif"}}>
-      <GStyle T={T}/>
-      {page==="home"&&<HomePage {...P} thisWeek={thisWeek} weekVol={weekVol}/>}
-      {page==="workout"&&<WorkoutPage {...P}/>}
-      {page==="programs"&&<ProgramsPage {...P}/>}
-      {page==="history"&&<HistoryPage {...P}/>}
-      {page==="progress"&&<ProgressPage {...P}/>}
-      {page==="achievements"&&<AchievementsPage {...P}/>}
-      {page==="calculator"&&<CalculatorPage {...P}/>}
-      {page==="coach"&&<CoachPage {...P}/>}
-      {page==="settings"&&<SettingsPage {...P}/>}
-      {page==="account"&&<AccountPage {...P}/>}
-      {finishModal&&(<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.75)",zIndex:100,display:"flex",alignItems:"center",justifyContent:"center",padding:20}}><div style={{background:T.card,borderRadius:20,padding:20,width:"100%",maxWidth:360}}><div style={{fontSize:17,fontWeight:800,marginBottom:8}}>Завершить тренировку?</div><div style={{fontSize:14,color:T.muted,marginBottom:16}}>Записано {draft?.exercises?.reduce((s,e)=>s+(e.sets||[]).length,0)||0} подходов · {Math.round(curVol)} {settings.unit}</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><Btn T={T} v="accent" onClick={confirmFinish}>Завершить</Btn><Btn T={T} v="ghost" onClick={()=>setFinishModal(false)}>Продолжить</Btn></div></div></div>)}
-    </div>
-  );
-}
-
-function Onboarding({T,onDone}){
-  const [step,setStep]=useState(0);const [name,setName]=useState("");const [sex,setSex]=useState("male");const [goal,setGoal]=useState("strength");const [level,setLevel]=useState("beginner");
-  return (<div style={{background:T.bg,minHeight:"100vh",color:T.text,fontFamily:"system-ui,sans-serif",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"24px 20px"}}><GStyle T={T}/>
-    {step===0&&<div className="pe" style={{width:"100%",maxWidth:380,textAlign:"center"}}><div style={{fontSize:60,marginBottom:16}}>💪</div><div style={{fontSize:28,fontWeight:800,marginBottom:8}}>IronLog</div><div style={{fontSize:15,color:T.muted,marginBottom:28}}>Твой персональный трекер тренировок</div><div style={{textAlign:"left",marginBottom:14}}><div style={{fontSize:12,color:T.muted,marginBottom:8}}>Как тебя зовут?</div><input type="text" placeholder="Имя..." value={name} onChange={e=>setName(e.target.value)} onKeyDown={e=>e.key==="Enter"&&name.trim()&&setStep(1)}/></div><div style={{textAlign:"left",marginBottom:20}}><div style={{fontSize:12,color:T.muted,marginBottom:8}}>Пол</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>{[["male","👨 Мужской"],["female","👩 Женский"]].map(([k,l])=>(<button key={k} onClick={()=>setSex(k)} style={{padding:"12px",borderRadius:12,border:`2px solid ${sex===k?T.accent:T.border}`,background:sex===k?T.accent+"22":T.card,color:T.text,cursor:"pointer",fontFamily:"inherit",fontWeight:sex===k?700:400}}>{l}</button>))}</div></div><div style={{background:T.card,borderRadius:16,padding:16,marginBottom:20}}><BodyMap sex={sex} active={[]} size={130}/></div><Btn T={T} v="accent" disabled={!name.trim()} onClick={()=>setStep(1)}>Начать →</Btn></div>}
-    {step===1&&<div className="pe" style={{width:"100%",maxWidth:380}}><div style={{fontSize:22,fontWeight:800,marginBottom:4}}>Привет, {name}! 👋</div><div style={{fontSize:15,color:T.muted,marginBottom:20}}>Твоя цель?</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:20}}>{[["strength","💪 Сила"],["muscle","🏋️ Масса"],["fat","🔥 Похудение"],["endurance","🏃 Выносливость"]].map(([k,l])=>(<button key={k} onClick={()=>setGoal(k)} style={{padding:"16px",borderRadius:16,border:`2px solid ${goal===k?T.accent:T.border}`,background:goal===k?T.accent+"22":T.card,color:T.text,cursor:"pointer",fontFamily:"inherit",fontWeight:goal===k?700:400,textAlign:"center"}}>{l}</button>))}</div><Btn T={T} v="accent" onClick={()=>setStep(2)}>Далее →</Btn></div>}
-    {step===2&&<div className="pe" style={{width:"100%",maxWidth:380}}><div style={{fontSize:22,fontWeight:800,marginBottom:4}}>Уровень подготовки</div><div style={{fontSize:15,color:T.muted,marginBottom:20}}>Для подбора программ</div><div style={{display:"flex",flexDirection:"column",gap:10,marginBottom:20}}>{[["beginner","🌱 Новичок"],["intermediate","⚡ Средний"],["advanced","🔥 Продвинутый"]].map(([k,l])=>(<button key={k} onClick={()=>setLevel(k)} style={{padding:"16px",borderRadius:16,border:`2px solid ${level===k?T.accent:T.border}`,background:level===k?T.accent+"22":T.card,color:T.text,cursor:"pointer",fontFamily:"inherit",fontWeight:level===k?700:400,textAlign:"left"}}>{l}</button>))}</div><Btn T={T} v="accent" onClick={()=>onDone({name,sex,goal,level,unit:"кг",theme:sysPref()})}>Поехали! 🚀</Btn></div>}
-  </div>);
-}
-
-function HomePage({T,settings,workouts,prs,draft,streak,activeProg,startWorkout,resumeWorkout,discardDraft,go,volOf,exportData,thisWeek,weekVol}){
-  const total=workouts.length,kg=Math.round(workouts.reduce((s,w)=>s+volOf(w),0)),prC=Object.keys(prs).length;
-  const ap=activeProg&&!activeProg.done?PROGRAMS.find(p=>p.id===activeProg.progId):null;
-  const nextDay=ap?ap.days[activeProg.dayIdx]:null;
-  const progPct=ap?Math.round(((activeProg.week-1)*ap.days.length+activeProg.dayIdx)/(ap.weeks*ap.days.length)*100):0;
-  return (<div className="pe" style={{padding:"28px 16px 40px"}}>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:20}}>
-      <div style={{display:"flex",alignItems:"center",gap:12}}><AppIcon size={44}/><div><div style={{fontSize:12,color:T.muted,letterSpacing:3,textTransform:"uppercase"}}>Привет, {settings.name}</div><div style={{fontSize:24,fontWeight:800,lineHeight:1.1}}>Штанга ждёт.<br/><span style={{color:T.accent}}>Ты нет? 💪</span></div></div></div>
-      <button onClick={()=>go("settings")} style={{background:T.card,border:"none",borderRadius:12,padding:"10px 14px",color:T.muted,cursor:"pointer",fontSize:18}}>⚙</button>
-    </div>
-    {ap&&nextDay&&<div style={{background:T.card,border:`1px solid ${T.accent}44`,borderRadius:18,padding:"14px 16px",marginBottom:14}}><div style={{display:"flex",justifyContent:"space-between",marginBottom:6}}><div style={{fontSize:13,color:T.accent,fontWeight:700}}>{ap.name}</div><div style={{fontSize:12,color:T.muted}}>Нед. {activeProg.week}/{ap.weeks}</div></div><div style={{height:4,borderRadius:99,background:T.border,marginBottom:10}}><div style={{height:"100%",width:`${progPct}%`,background:T.accent,borderRadius:99}}/></div><div style={{fontSize:15,fontWeight:700,marginBottom:4}}>Следующая: {nextDay.name}</div><div style={{fontSize:12,color:T.muted,marginBottom:12}}>{nextDay.exercises.slice(0,3).join(" · ")}</div><Btn T={T} v="accent" onClick={()=>startWorkout(nextDay,true)} style={{padding:"12px",fontWeight:800}}>Начать по программе →</Btn></div>}
-    {thisWeek.length>0&&<div style={{background:T.card,borderRadius:18,padding:"14px 16px",marginBottom:12}}><div style={{fontSize:11,color:T.muted,fontWeight:700,textTransform:"uppercase",letterSpacing:1,marginBottom:8}}>Эта неделя</div><div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:8}}>{[["Тренировок",thisWeek.length],["Объём",weekVol+" кг"],["Рекорды",prC]].map(([l,v])=>(<div key={l} style={{textAlign:"center"}}><div style={{fontSize:18,fontWeight:800,color:T.accent}}>{v}</div><div style={{fontSize:11,color:T.muted,marginTop:2}}>{l}</div></div>))}</div></div>}
-    {streak>0&&<div style={{background:T.card,borderRadius:16,padding:"12px 16px",marginBottom:12,display:"flex",alignItems:"center",gap:12}}><span style={{fontSize:26}}>🔥</span><div><div style={{fontWeight:800,color:T.accent}}>Стрик {streak} {streak===1?"день":streak<5?"дня":"дней"}!</div><div style={{fontSize:12,color:T.muted}}>Не прерывай серию</div></div></div>}
-    {draft&&<div style={{background:T.card,border:`1px solid ${T.accent}55`,borderRadius:18,padding:"14px 16px",marginBottom:14}}><div style={{fontSize:13,color:T.accent,fontWeight:700,marginBottom:6}}>⚡ Незавершённая тренировка</div><div style={{fontSize:13,color:T.muted,marginBottom:12}}>{draft.exercises.length} упр</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><Btn T={T} v="accent" onClick={resumeWorkout}>Продолжить</Btn><Btn T={T} v="ghost" onClick={discardDraft}>Удалить</Btn></div></div>}
-    <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginBottom:18}}>{[["Тренировок",total],["Объём, кг",kg.toLocaleString()],["Рекорды",prC]].map(([l,v])=>(<div key={l} style={{background:T.card,borderRadius:18,padding:"14px 8px",textAlign:"center"}}><div style={{fontSize:20,fontWeight:800,color:T.accent}}>{v}</div><div style={{fontSize:11,color:T.muted,marginTop:2}}>{l}</div></div>))}</div>
-    {!draft&&<Btn T={T} v={ap?"dark":"accent"} onClick={()=>startWorkout(null)} style={{marginBottom:10,fontSize:ap?15:17,fontWeight:800}}>{ap?"+ Свободная тренировка":"+ Новая тренировка"}</Btn>}
-    <Btn T={T} v="dark" onClick={()=>go("programs")} style={{marginBottom:10}}>🗓 Программы</Btn>
-    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}><Btn T={T} v="dark" onClick={()=>go("history")}>📋 История</Btn><Btn T={T} v="dark" onClick={()=>go("progress")}>📈 Прогресс</Btn></div>
-    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}><Btn T={T} v="dark" onClick={()=>go("achievements")}>🏆 Достижения</Btn><Btn T={T} v="dark" onClick={()=>go("calculator")}>🧮 Калькулятор</Btn></div>
-    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:10}}><Btn T={T} v="dark" onClick={()=>go("coach")}>🤖 ИИ-тренер</Btn><Btn T={T} v="dark" onClick={()=>go("account")}>👤 Аккаунт</Btn></div>
-    {workouts.length>0&&<Btn T={T} v="ghost" onClick={exportData} style={{marginTop:4}}>⬇ Экспорт JSON</Btn>}
-  </div>);
-}
-
-function WorkoutPage({T,settings,draft,prs,restTimer,restOn,restDur,wDur,curVol,workouts,setRestDur,addEx,moveEx,addSet,editSet,removeSet,removeEx,setNote,requestFinish,startRest,stopRest}){
-  const [showPicker,setShowPicker]=useState(!draft?.exercises?.length);
-  const [search,setSearch]=useState("");const [equipF,setEquipF]=useState("Все");const [groupF,setGroupF]=useState("Все");
-  const [sel,setSel]=useState([]);const [inputs,setInputs]=useState({});const [editing,setEditing]=useState(null);const [confirmDel,setConfirmDel]=useState(null);const [flash,setFlash]=useState(null);
-  const unit=settings?.unit||"кг";const sex=settings?.sex||"male";
-  const activeMuscles=getMuscles(draft?.exercises?.map(e=>e.name)||[]);
-  const si=(ei,f,v)=>setInputs(p=>({...p,[ei]:{...(p[ei]||{}),[f]:v}}));
-  const gi=(ei,f)=>(inputs[ei]||{})[f]??"";
-  const tPct=restTimer!=null?(restTimer/restDur)*100:0;
-  const tCol=!restTimer?T.muted:restTimer>restDur*.5?T.green:restTimer>restDur*.2?T.orange:T.red;
-  const filteredEx=EXLIB.filter(ex=>(!search||ex.n.toLowerCase().includes(search.toLowerCase()))&&(equipF==="Все"||ex.e===equipF)&&(groupF==="Все"||ex.g===groupF));
-  const handleAdd=ei=>{const ok=addSet(ei,gi(ei,"w"),gi(ei,"r"));if(ok){si(ei,"w","");si(ei,"r","");setFlash(ei);setTimeout(()=>setFlash(null),600);}};
-  const autoFill=ei=>{const ex=draft?.exercises[ei];if(ex?.sets?.length){const l=ex.sets[ex.sets.length-1];si(ei,"w",l.w);si(ei,"r",l.r);}};
-  const lastResult=n=>{const w=workouts.find(t=>t.exercises?.some(e=>e.name===n));return w?w.exercises.find(e=>e.name===n):null;};
-  const addPickerSel=()=>{sel.forEach(n=>addEx(n));setSel([]);setShowPicker(false);setSearch("");};
-  const EQUIPS=["Все","Штанга","Гантели","Тренажёр","Без веса"];
-  return (<div style={{paddingBottom:100}}>
-    <div style={{position:"sticky",top:0,zIndex:10,background:T.bg,padding:"12px 16px",borderBottom:`1px solid ${T.border}`}}>
-      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between"}}><div><div style={{fontSize:17,fontWeight:800}}>Тренировка</div><div style={{fontSize:12,color:T.muted,marginTop:1}}>⏱ {fmtDur(wDur)} · 🏋️ {Math.round(curVol)} {unit}</div></div><button onClick={requestFinish} style={{background:T.accent,color:"#000",border:"none",borderRadius:14,padding:"10px 18px",fontWeight:800,fontSize:14,cursor:"pointer",fontFamily:"inherit"}}>Завершить</button></div>
-      {restTimer!=null&&<div style={{marginTop:10}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:5}}><span style={{fontSize:12,color:T.muted}}>Отдых</span><span style={{fontSize:22,fontWeight:800,color:tCol}}>{fmtClock(restTimer)}</span><div style={{display:"flex",gap:6}}><SmBtn T={T} accent onClick={startRest}>▶</SmBtn><SmBtn T={T} onClick={stopRest}>✕</SmBtn></div></div><div style={{height:5,borderRadius:99,background:T.border}}><div style={{height:"100%",width:`${tPct}%`,background:tCol,borderRadius:99,transition:"width 1s linear"}}/></div></div>}
-    </div>
-    <div style={{padding:"14px 16px"}}>
-      {draft?.exercises?.length>0&&<div style={{display:"flex",flexDirection:"column",alignItems:"center",marginBottom:14}}><BodyMap sex={sex} active={activeMuscles} size={160}/><div style={{display:"flex",gap:6,flexWrap:"wrap",justifyContent:"center",marginTop:8}}>{activeMuscles.map(m=><span key={m} style={{fontSize:11,padding:"2px 8px",borderRadius:99,background:GC[m]+"33",color:GC[m],fontWeight:700}}>{m}</span>)}</div></div>}
-      <div style={{display:"flex",alignItems:"center",gap:10,background:T.card,borderRadius:14,padding:"10px 14px",marginBottom:14}}><span style={{fontSize:12,color:T.muted,whiteSpace:"nowrap"}}>Отдых:</span><input type="range" min="30" max="300" step="15" value={restDur} onChange={e=>setRestDur(+e.target.value)} style={{flex:1,accentColor:T.accent}}/><span style={{fontSize:13,color:T.accent,fontWeight:700,minWidth:36}}>{restDur}с</span></div>
-      {draft?.exercises?.map((ex,ei)=>{
-        const hasPR=prs[ex.name]&&ex.sets.some(s=>s.w>=prs[ex.name]);
-        const plan=ex.plan,pPct=plan?Math.min(100,(ex.sets.length/plan.sets)*100):null;
-        const last=lastResult(ex.name);const exData=exByName[ex.name];
-        return (<div key={ei} style={{background:flash===ei?T.green+"22":T.card,borderRadius:20,padding:"16px",marginBottom:14,border:`1px solid ${flash===ei?T.green:"transparent"}`,transition:"background .3s"}}>
-          <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10}}>
-            <div style={{display:"flex",alignItems:"center",gap:10,flex:1,minWidth:0}}>
-              {exData&&<ExIcon ic={exData.ic} grp={exData.g} size={40}/>}
-              <div style={{minWidth:0}}><div style={{fontSize:15,fontWeight:700,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{ex.name}</div>{exData&&<div style={{fontSize:11,color:T.muted}}>{exData.g} · {exData.e}</div>}</div>
-              {hasPR&&<span style={{background:T.accent,color:"#000",fontSize:10,fontWeight:800,padding:"2px 7px",borderRadius:99,flexShrink:0}}>ЛР!</span>}
-            </div>
-            <div style={{display:"flex",alignItems:"center",gap:5}}>
-              <button onClick={()=>moveEx(ei,-1)} style={{background:"none",border:`1px solid ${T.border}`,borderRadius:8,width:28,height:28,cursor:"pointer",color:T.muted,fontSize:12,opacity:ei===0?.3:1}}>↑</button>
-              <button onClick={()=>moveEx(ei,1)} style={{background:"none",border:`1px solid ${T.border}`,borderRadius:8,width:28,height:28,cursor:"pointer",color:T.muted,fontSize:12,opacity:ei===(draft.exercises.length-1)?.3:1}}>↓</button>
-              {confirmDel===ei?<><SmBtn T={T} danger onClick={()=>{removeEx(ei);setConfirmDel(null);}}>Удалить</SmBtn><SmBtn T={T} onClick={()=>setConfirmDel(null)}>Нет</SmBtn></>:<button onClick={()=>setConfirmDel(ei)} style={{background:"none",border:"none",color:T.muted,fontSize:22,cursor:"pointer",padding:"0 4px",lineHeight:1}}>×</button>}
-            </div>
-          </div>
-          {last?.sets?.length>0&&<div style={{background:T.card2,borderRadius:10,padding:"8px 12px",marginBottom:10,fontSize:12,color:T.muted}}><span style={{marginRight:6}}>Прошлый раз:</span>{last.sets.map((s,i)=><span key={i} style={{marginRight:8,color:T.muted2}}>{s.w}×{s.r}</span>)}<span style={{color:T.blue,marginLeft:4}}>1RM≈{calc1RM(Math.max(...last.sets.map(s=>s.w)),last.sets[0]?.r||1)} {unit}</span></div>}
-          {plan&&<div style={{marginBottom:10}}><div style={{display:"flex",justifyContent:"space-between",fontSize:11,color:T.muted,marginBottom:4}}><span>Прогресс</span><span>{ex.sets.length}/{plan.sets} подх · план {plan.reps} повт</span></div><div style={{height:4,borderRadius:99,background:T.border}}><div style={{height:"100%",width:`${pPct}%`,background:pPct>=100?T.green:T.accent,borderRadius:99,transition:"width .3s"}}/></div></div>}
-          {ex.sets.map((set,si2)=>(editing?.ei===ei&&editing?.si===si2?<div key={si2} style={{display:"flex",gap:8,marginBottom:8,alignItems:"center"}}><input type="number" value={editing.w} onChange={e=>setEditing(v=>({...v,w:e.target.value}))} style={{flex:1,padding:"10px",textAlign:"center"}}/><span style={{color:T.muted}}>×</span><input type="number" value={editing.r} onChange={e=>setEditing(v=>({...v,r:e.target.value}))} style={{flex:1,padding:"10px",textAlign:"center"}}/><SmBtn T={T} accent onClick={()=>{editSet(ei,si2,editing.w,editing.r);setEditing(null);}}>OK</SmBtn></div>:<div key={si2} style={{display:"flex",alignItems:"center",background:T.card2,borderRadius:12,padding:"10px 14px",marginBottom:6,gap:8}}><span style={{color:T.muted,fontSize:12,minWidth:18}}>{si2+1}</span><span style={{flex:1,fontSize:16,fontWeight:600}}>{set.w} {unit} <span style={{color:T.muted,fontWeight:400}}>×</span> {set.r}</span>{set.w>0&&prs[ex.name]&&set.w>=prs[ex.name]&&<span style={{color:T.accent,fontSize:11}}>★</span>}<button onClick={()=>setEditing({ei,si:si2,w:set.w,r:set.r})} style={{background:"none",border:"none",color:T.muted,fontSize:13,cursor:"pointer",padding:"0 4px"}}>✎</button><button onClick={()=>removeSet(ei,si2)} style={{background:"none",border:"none",color:T.red,fontSize:18,cursor:"pointer",lineHeight:1}}>×</button></div>))}
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginTop:10}}>
-            {[["w",`Вес (${unit})`,2.5],["r","Повторения",1]].map(([f,label,step])=>(<div key={f}><div style={{fontSize:11,color:T.muted,marginBottom:5}}>{label}</div><div style={{display:"flex",gap:5,alignItems:"center"}}><PmBtn T={T} onClick={()=>si(ei,f,Math.max(0,((f==="w"?parseFloat:parseInt)(gi(ei,f))||0)-step))} ch="−"/><input type="number" value={gi(ei,f)} onChange={e=>si(ei,f,e.target.value)} style={{flex:1,textAlign:"center",padding:"12px 4px",fontSize:18,fontWeight:700}}/><PmBtn T={T} onClick={()=>si(ei,f,(((f==="w"?parseFloat:parseInt)(gi(ei,f))||0)+step))} ch="+"/></div></div>))}
-          </div>
-          <div style={{display:"flex",gap:8,marginTop:8}}>{ex.sets.length>0&&<button onClick={()=>autoFill(ei)} style={{background:T.card2,border:`1px solid ${T.border}`,borderRadius:10,padding:"6px 12px",color:T.muted2,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>↩ Повторить</button>}</div>
-          <Btn T={T} v="accent" onClick={()=>handleAdd(ei)} style={{marginTop:10,padding:"13px",fontWeight:800}}>+ Подход</Btn>
-        </div>);
-      })}
-      {draft?.exercises?.length>0&&<div style={{background:T.card,borderRadius:18,padding:"14px",marginBottom:14}}><div style={{fontSize:12,color:T.muted,marginBottom:8}}>Заметка</div><textarea rows={2} placeholder="Как прошло?" value={draft.note||""} onChange={e=>setNote(e.target.value)}/></div>}
-      <Btn T={T} v="ghost" onClick={()=>{setSel([]);setShowPicker(true);}} style={{borderStyle:"dashed"}}>+ Добавить упражнение</Btn>
-    </div>
-    {showPicker&&(<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.85)",zIndex:50,display:"flex",flexDirection:"column",justifyContent:"flex-end"}}>
-      <div style={{background:T.card,borderRadius:"20px 20px 0 0",maxHeight:"90vh",display:"flex",flexDirection:"column"}}>
-        <div style={{padding:"14px 16px 0",display:"flex",alignItems:"center",justifyContent:"space-between",flexShrink:0}}><button onClick={()=>{setShowPicker(false);setSearch("");setSel([]);}} style={{background:"none",border:"none",color:T.muted,fontSize:15,cursor:"pointer",fontFamily:"inherit"}}>Отмена</button><div style={{fontSize:16,fontWeight:800}}>Упражнения</div>{sel.length>0?<button onClick={addPickerSel} style={{background:"none",border:"none",color:T.accent,fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Добавить ({sel.length})</button>:<div style={{width:80}}/>}</div>
-        <div style={{padding:"10px 16px 0",flexShrink:0}}>
-          <input type="text" placeholder="Поиск..." value={search} onChange={e=>setSearch(e.target.value)} style={{marginBottom:8}}/>
-          <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:6,marginBottom:4}}>{EQUIPS.map(eq=>(<button key={eq} onClick={()=>setEquipF(eq)} style={{padding:"5px 12px",borderRadius:20,border:`1px solid ${equipF===eq?T.accent:T.border}`,background:equipF===eq?T.accent+"22":"none",color:equipF===eq?T.accent:T.muted,fontSize:12,cursor:"pointer",whiteSpace:"nowrap",fontFamily:"inherit",fontWeight:equipF===eq?700:400,flexShrink:0}}>{eq}</button>))}</div>
-          <div style={{display:"flex",gap:6,overflowX:"auto",paddingBottom:8}}>{["Все",...Object.keys(GC)].map(g=>(<button key={g} onClick={()=>setGroupF(g)} style={{padding:"5px 12px",borderRadius:20,border:`1px solid ${groupF===g?(GC[g]||T.accent):T.border}`,background:groupF===g?(GC[g]||T.accent)+"22":"none",color:groupF===g?(GC[g]||T.accent):T.muted,fontSize:12,cursor:"pointer",whiteSpace:"nowrap",fontFamily:"inherit",fontWeight:groupF===g?700:400,flexShrink:0}}>{g}</button>))}</div>
-        </div>
-        <div style={{overflowY:"auto",flex:1}}>
-          {search&&!EXLIB.find(e=>e.n.toLowerCase()===search.toLowerCase())&&(<div onClick={()=>{addEx(search.trim());setShowPicker(false);setSearch("");}} style={{display:"flex",alignItems:"center",gap:12,padding:"12px 16px",cursor:"pointer",borderBottom:`1px solid ${T.border}`,background:T.accent+"10"}}><div style={{width:52,height:52,borderRadius:12,background:T.accent+"22",display:"flex",alignItems:"center",justifyContent:"center",fontSize:22,flexShrink:0}}>+</div><div><div style={{fontSize:15,fontWeight:700,color:T.accent}}>Добавить «{search}»</div><div style={{fontSize:12,color:T.muted}}>Своё упражнение</div></div></div>)}
-          {filteredEx.map(ex=>(<ExRow key={ex.n} ex={ex} selected={sel.includes(ex.n)} onToggle={()=>setSel(s=>s.includes(ex.n)?s.filter(n=>n!==ex.n):[...s,ex.n])} T={T}/>))}
-          {filteredEx.length===0&&<div style={{textAlign:"center",color:T.muted,padding:"40px 0",fontSize:14}}>Ничего не найдено</div>}
-        </div>
-        {sel.length>0&&<div style={{padding:"12px 16px",borderTop:`1px solid ${T.border}`,flexShrink:0}}><Btn T={T} v="accent" onClick={addPickerSel}>Добавить {sel.length} упражнения</Btn></div>}
-      </div>
-    </div>)}
-  </div>);
-}
-
-function ProgramsPage({T,startWorkout,startActiveProg,activeProg,saveAP,go}){
-  const [tab,setTab]=useState("programs");const [cat,setCat]=useState("Силовые");const [open,setOpen]=useState(null);const [about,setAbout]=useState(null);const [selGrp,setSelGrp]=useState(null);
-  const CATS=["Силовые","Масса","Всё тело","Интенсивные"];
-  const filtered=PROGRAMS.filter(p=>p.cat===cat);
-  const curAP=activeProg?PROGRAMS.find(p=>p.id===activeProg.progId):null;
-  return (<div className="pe" style={{padding:"16px 16px 40px"}}>
-    <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}><button onClick={()=>go("home")} style={{background:"none",border:"none",color:T.accent,fontSize:15,cursor:"pointer",padding:0}}>← Назад</button><span style={{fontSize:18,fontWeight:800}}>Программы</span></div>
-    {curAP&&!activeProg.done&&<div style={{background:T.card,border:`1px solid ${T.accent}44`,borderRadius:18,padding:"14px 16px",marginBottom:16}}><div style={{fontSize:11,color:T.accent,fontWeight:700,textTransform:"uppercase",letterSpacing:1,marginBottom:6}}>Активная программа</div><div style={{fontWeight:800,fontSize:15,marginBottom:2}}>{curAP.name}</div><div style={{fontSize:12,color:T.muted,marginBottom:8}}>Неделя {activeProg.week} из {curAP.weeks}</div><button onClick={()=>saveAP(null)} style={{background:"none",border:"none",color:T.red,fontSize:12,cursor:"pointer",fontFamily:"inherit",padding:0}}>Остановить</button></div>}
-    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:16}}>{[["programs","📋 Программы"],["muscles","💪 По мышцам"]].map(([k,l])=>(<button key={k} onClick={()=>setTab(k)} style={{padding:"11px",borderRadius:12,border:"none",cursor:"pointer",fontWeight:700,fontSize:14,fontFamily:"inherit",background:tab===k?T.accent:T.card,color:tab===k?"#000":T.muted}}>{l}</button>))}</div>
-    {tab==="programs"&&<>
-      <div style={{display:"flex",gap:8,marginBottom:12,overflowX:"auto",paddingBottom:4}}>{CATS.map(c=>(<button key={c} onClick={()=>{setCat(c);setOpen(null);}} style={{padding:"8px 14px",borderRadius:12,border:`1px solid ${cat===c?T.accent:T.border}`,cursor:"pointer",fontSize:13,fontFamily:"inherit",background:cat===c?T.accent+"22":T.card,color:cat===c?T.accent:T.muted,fontWeight:cat===c?700:400,whiteSpace:"nowrap",flexShrink:0}}>{c}</button>))}</div>
-      {filtered.map(p=>{const isActive=activeProg?.progId===p.id&&!activeProg?.done;return(<div key={p.id} style={{background:T.card,borderRadius:18,marginBottom:12,overflow:"hidden",border:`1px solid ${isActive?T.accent+"55":T.border}`}}>
-        <button onClick={()=>setOpen(open===p.id?null:p.id)} style={{width:"100%",background:"none",border:"none",padding:"16px",cursor:"pointer",textAlign:"left",color:T.text,fontFamily:"inherit"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}><div style={{flex:1}}><div style={{display:"flex",alignItems:"center",gap:8,marginBottom:2}}><span style={{fontWeight:800,fontSize:15}}>{p.name}</span>{isActive&&<span style={{background:T.accent,color:"#000",fontSize:10,fontWeight:800,padding:"2px 7px",borderRadius:99}}>Активна</span>}</div><div style={{fontSize:12,color:T.muted}}>{p.desc} · {p.weeks} нед.</div></div><span style={{color:T.accent,marginLeft:8}}>{open===p.id?"▲":"▼"}</span></div></button>
-        {open===p.id&&<div style={{borderTop:`1px solid ${T.border}`,padding:"12px 16px"}}>
-          <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:14}}><button onClick={()=>setAbout(p)} style={{padding:"10px",borderRadius:12,border:`1px solid ${T.border}`,background:T.card2,color:T.muted2,fontSize:13,cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>📖 О программе</button>{isActive?<button onClick={()=>saveAP(null)} style={{padding:"10px",borderRadius:12,border:`1px solid ${T.red}`,background:"none",color:T.red,fontSize:13,cursor:"pointer",fontFamily:"inherit",fontWeight:600}}>Остановить</button>:<button onClick={()=>startActiveProg(p.id)} style={{padding:"10px",borderRadius:12,border:"none",background:T.accent+"22",color:T.accent,fontSize:13,cursor:"pointer",fontFamily:"inherit",fontWeight:700}}>🚀 Начать курс</button>}</div>
-          {p.days.map((d,di)=>{const isCur=isActive&&activeProg.dayIdx===di;return(<div key={di} style={{background:isCur?T.accent+"15":T.card2,borderRadius:14,padding:"12px",marginBottom:10,border:`1px solid ${isCur?T.accent+"44":"transparent"}`}}><div style={{display:"flex",alignItems:"center",gap:8,marginBottom:4}}><span style={{fontWeight:700}}>{d.name}</span>{isCur&&<span style={{background:T.accent,color:"#000",fontSize:10,fontWeight:800,padding:"2px 7px",borderRadius:99}}>Сейчас</span>}</div><div style={{fontSize:12,color:T.muted,marginBottom:8}}>{d.sets}×{d.reps} · {d.exercises.length} упр</div>{d.note&&<div style={{fontSize:12,color:T.accent,marginBottom:8,padding:"4px 8px",background:T.accent+"18",borderRadius:8}}>💡 {d.note}</div>}<div style={{display:"flex",flexWrap:"wrap",gap:6,marginBottom:10}}>{d.exercises.map(e=><span key={e} style={{background:T.card3,color:T.muted2,fontSize:12,padding:"4px 10px",borderRadius:8}}>{e}</span>)}</div><Btn T={T} v={isCur?"accent":"dark"} onClick={()=>startWorkout(d,isCur)} style={{padding:"10px",fontSize:14}}>{isCur?"Начать (по программе)":"Разовая тренировка"}</Btn></div>);})}
-        </div>}
-      </div>);})}
-    </>}
-    {tab==="muscles"&&<div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:16}}>{Object.entries(GROUPS).map(([g,exs])=>(<button key={g} onClick={()=>setSelGrp(selGrp===g?null:g)} style={{background:selGrp===g?GC[g]+"22":T.card,border:`2px solid ${selGrp===g?GC[g]:T.border}`,borderRadius:16,padding:"16px 12px",cursor:"pointer",textAlign:"left",color:T.text,fontFamily:"inherit"}}><div style={{fontWeight:800,fontSize:14,color:selGrp===g?GC[g]:T.text}}>{g}</div><div style={{fontSize:11,color:T.muted}}>{exs.length} упр</div></button>))}</div>{selGrp&&<div style={{background:T.card,borderRadius:18,padding:"16px"}}><div style={{fontWeight:800,fontSize:15,color:GC[selGrp],marginBottom:12}}>{selGrp}</div><MuscleBuilder T={T} group={selGrp} exercises={GROUPS[selGrp]} onStart={startWorkout}/></div>}</div>}
-    {about&&(<div style={{position:"fixed",inset:0,background:"rgba(0,0,0,.85)",zIndex:100,display:"flex",alignItems:"flex-end"}}><div style={{background:T.card,borderRadius:"20px 20px 0 0",padding:"20px 20px 36px",width:"100%",maxHeight:"80vh",overflowY:"auto"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}><div style={{fontSize:18,fontWeight:800}}>{about.name}</div><button onClick={()=>setAbout(null)} style={{background:"none",border:"none",color:T.muted,fontSize:22,cursor:"pointer",lineHeight:1}}>×</button></div><div style={{fontSize:14,color:T.text,lineHeight:1.7,marginBottom:16}}>{about.about}</div>{about.calc531&&<Calc531 T={T}/>}<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><Btn T={T} v="accent" onClick={()=>{startActiveProg(about.id);setAbout(null);}}>🚀 Начать курс</Btn><Btn T={T} v="ghost" onClick={()=>setAbout(null)}>Закрыть</Btn></div></div></div>)}
-  </div>);
-}
-
-function HistoryPage({T,workouts,volOf,go,exportData}){
-  const [filter,setFilter]=useState("");
-  const filtered=filter?workouts.filter(w=>w.exercises?.some(e=>e.name.toLowerCase().includes(filter.toLowerCase()))):workouts;
-  const grouped={};filtered.forEach(w=>{const k=weekOf(w.date);if(!grouped[k])grouped[k]=[];grouped[k].push(w);});
-  const weeks=Object.keys(grouped).sort((a,b)=>b-a);
-  return (<div className="pe" style={{padding:"16px 16px 40px"}}>
-    <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:16}}><button onClick={()=>go("home")} style={{background:"none",border:"none",color:T.accent,fontSize:15,cursor:"pointer",padding:0}}>← Назад</button><span style={{fontSize:18,fontWeight:800,flex:1}}>История</span><button onClick={exportData} style={{background:"none",border:"none",color:T.muted,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>⬇ JSON</button></div>
-    <input type="text" placeholder="Фильтр по упражнению..." value={filter} onChange={e=>setFilter(e.target.value)} style={{marginBottom:16}}/>
-    {weeks.length===0?<div style={{textAlign:"center",color:T.muted,padding:"60px 0"}}>Нет записей</div>:weeks.map(wk=>(<div key={wk}><div style={{fontSize:12,color:T.accent,fontWeight:700,letterSpacing:1,textTransform:"uppercase",marginBottom:8,marginTop:8}}>{weekLbl(+wk)}</div>{grouped[wk].map((w,i)=>(<div key={i} style={{background:T.card,borderRadius:18,padding:"14px 16px",marginBottom:10}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start",marginBottom:8}}><div><div style={{fontWeight:700,fontSize:15}}>{fmtDate(w.date)}</div><div style={{fontSize:12,color:T.muted,marginTop:2}}>{new Date(w.date).toLocaleDateString("ru-RU",{weekday:"long"})}</div></div><div style={{display:"flex",gap:10,alignItems:"center"}}>{w.duration&&<span style={{fontSize:12,color:T.muted}}>⏱{fmtDur(w.duration)}</span>}<span style={{color:T.accent,fontWeight:700}}>{Math.round(volOf(w))} кг</span></div></div>{w.exercises?.map((ex,j)=>(<div key={j} style={{display:"flex",alignItems:"center",gap:8,marginBottom:6}}>{exByName[ex.name]&&<ExIcon ic={exByName[ex.name].ic} grp={exByName[ex.name].g} size={32}/>}<div style={{minWidth:0}}><div style={{fontSize:13,fontWeight:600}}>{ex.name}</div><div style={{fontSize:12,color:T.muted}}>{ex.sets?.map(s=>`${s.w}×${s.r}`).join(" · ")}</div></div></div>))}{w.note&&<div style={{marginTop:8,fontSize:12,color:T.muted2,borderTop:`1px solid ${T.border}`,paddingTop:8}}>💬 {w.note}</div>}</div>))}</div>))}
-  </div>);
-}
-
-function ProgressPage({T,workouts,prs,go}){
-  const [sel,setSel]=useState(null);const [search,setSearch]=useState("");
-  const data={};
-  [...workouts].reverse().forEach(w=>w.exercises?.forEach(ex=>{if(!data[ex.name])data[ex.name]=[];const mx=Math.max(...(ex.sets||[]).map(s=>s.w),0);if(mx>0)data[ex.name].push({date:w.date,max:mx});}));
-  const allKeys=Object.keys(data);const keys=search?allKeys.filter(k=>k.toLowerCase().includes(search.toLowerCase())):allKeys;
-  const cur=sel&&keys.includes(sel)?sel:keys[0]||null;const pts=cur?data[cur]?.slice(-10):[];
-  const balance={};Object.keys(GROUPS).forEach(g=>{balance[g]=0;});
-  workouts.slice(0,30).forEach(w=>w.exercises?.forEach(ex=>{const g=exByName[ex.name]?.g;if(g&&balance[g]!==undefined)balance[g]+=(ex.sets||[]).length;}));
-  const maxBal=Math.max(...Object.values(balance),1);
-  return (<div className="pe" style={{padding:"16px 16px 40px"}}>
-    <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}><button onClick={()=>go("home")} style={{background:"none",border:"none",color:T.accent,fontSize:15,cursor:"pointer",padding:0}}>← Назад</button><span style={{fontSize:18,fontWeight:800}}>Прогресс</span></div>
-    <div style={{background:T.card,borderRadius:18,padding:"16px",marginBottom:20}}><div style={{fontWeight:800,marginBottom:12}}>Баланс нагрузки</div>{Object.entries(balance).map(([g,v])=>(<div key={g} style={{marginBottom:8}}><div style={{display:"flex",justifyContent:"space-between",fontSize:13,marginBottom:3}}><span style={{color:T.muted2}}>{g}</span><span style={{color:GC[g],fontWeight:700}}>{v} подх</span></div><div style={{height:7,borderRadius:99,background:T.border}}><div style={{height:"100%",width:`${(v/maxBal)*100}%`,background:GC[g],borderRadius:99,transition:"width .5s"}}/></div></div>))}</div>
-    {allKeys.length===0?<div style={{textAlign:"center",color:T.muted,padding:"40px 0"}}>Нет данных</div>:<><input type="text" placeholder="Поиск упражнения..." value={search} onChange={e=>{setSearch(e.target.value);setSel(null);}} style={{marginBottom:12}}/><div style={{display:"flex",gap:8,flexWrap:"wrap",marginBottom:16}}>{keys.map(k=><button key={k} onClick={()=>setSel(k)} style={{padding:"7px 13px",borderRadius:12,fontSize:13,cursor:"pointer",border:"none",fontFamily:"inherit",background:k===cur?T.accent:T.card,color:k===cur?"#000":T.muted2,fontWeight:k===cur?700:400}}>{k}</button>)}</div>{cur&&pts.length>0&&<div style={{background:T.card,borderRadius:18,padding:"18px"}}><div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}><span style={{fontWeight:800,fontSize:15}}>{cur}</span>{prs[cur]&&<span style={{color:T.accent,fontWeight:800}}>★ ЛР: {prs[cur]} кг</span>}</div><LineChart T={T} points={pts}/><div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:10,marginTop:14}}>{[["Старт",pts[0]?.max+" кг"],["Сейчас",pts[pts.length-1]?.max+" кг"],["Прирост","+"+(pts[pts.length-1]?.max-pts[0]?.max).toFixed(1)+" кг"]].map(([l,v])=>(<div key={l} style={{background:T.card2,borderRadius:12,padding:"10px",textAlign:"center"}}><div style={{fontSize:17,fontWeight:800,color:T.accent}}>{v}</div><div style={{fontSize:11,color:T.muted,marginTop:2}}>{l}</div></div>))}</div></div>}</>}
-  </div>);
-}
-
-function AchievementsPage({T,workouts,prs,streak,go}){
-  return (<div className="pe" style={{padding:"16px 16px 40px"}}>
-    <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}><button onClick={()=>go("home")} style={{background:"none",border:"none",color:T.accent,fontSize:15,cursor:"pointer",padding:0}}>← Назад</button><span style={{fontSize:18,fontWeight:800}}>Достижения</span></div>
-    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>{ACHIEVEMENTS.map(a=>{const ok=a.check(workouts,streak,prs);return(<div key={a.id} style={{background:T.card,borderRadius:18,padding:"16px",textAlign:"center",border:`1px solid ${ok?T.accent:T.border}`,opacity:ok?1:0.4}}><div style={{fontSize:32,marginBottom:8}}>{a.icon}</div><div style={{fontSize:13,fontWeight:700,color:ok?T.accent:T.muted}}>{a.name}</div>{ok&&<div style={{fontSize:11,color:T.green,marginTop:4}}>✓ Выполнено!</div>}</div>);})}</div>
-  </div>);
-}
-
-function CalculatorPage({T,go}){
-  const [tab,setTab]=useState("1rm");const [w,setW]=useState("");const [r,setR]=useState("");const [ww,setWW]=useState("");
-  const orm=w&&r?calc1RM(parseFloat(w),parseInt(r)):null;
-  const warmup=ww?[.4,.6,.8].map((p,i)=>({pct:Math.round(p*100),w:Math.round(parseFloat(ww)*p/2.5)*2.5,reps:[8,5,3][i]})):null;
-  return (<div className="pe" style={{padding:"16px 16px 40px"}}>
-    <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:20}}><button onClick={()=>go("home")} style={{background:"none",border:"none",color:T.accent,fontSize:15,cursor:"pointer",padding:0}}>← Назад</button><span style={{fontSize:18,fontWeight:800}}>Калькулятор</span></div>
-    <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8,marginBottom:20}}>{[["1rm","1RM"],["warmup","Разминка"]].map(([k,l])=>(<button key={k} onClick={()=>setTab(k)} style={{padding:"11px",borderRadius:12,border:"none",cursor:"pointer",fontWeight:700,fontSize:14,fontFamily:"inherit",background:tab===k?T.accent:T.card,color:tab===k?"#000":T.muted}}>{l}</button>))}</div>
-    {tab==="1rm"&&<div><div style={{background:T.card,borderRadius:18,padding:"16px",marginBottom:14}}><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><div><div style={{fontSize:11,color:T.muted,marginBottom:6}}>Вес (кг)</div><input type="number" placeholder="80" value={w} onChange={e=>setW(e.target.value)}/></div><div><div style={{fontSize:11,color:T.muted,marginBottom:6}}>Повторения</div><input type="number" placeholder="8" value={r} onChange={e=>setR(e.target.value)}/></div></div></div>{orm&&<div style={{background:T.card,borderRadius:18,padding:"20px",textAlign:"center"}}><div style={{fontSize:13,color:T.muted,marginBottom:8}}>Расчётный 1RM</div><div style={{fontSize:48,fontWeight:800,color:T.accent}}>{orm} кг</div><div style={{fontSize:12,color:T.muted,marginTop:4,marginBottom:16}}>Формула Эпли</div><div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:8}}>{[["60%",.6],["70%",.7],["80%",.8],["90%",.9]].map(([p,k])=>(<div key={p} style={{background:T.card2,borderRadius:12,padding:"10px 6px",textAlign:"center"}}><div style={{fontSize:16,fontWeight:700,color:T.accent}}>{Math.round(orm*k)} кг</div><div style={{fontSize:11,color:T.muted}}>{p}</div></div>))}</div></div>}</div>}
-    {tab==="warmup"&&<div><div style={{background:T.card,borderRadius:18,padding:"16px",marginBottom:14}}><div><div style={{fontSize:11,color:T.muted,marginBottom:6}}>Рабочий вес (кг)</div><input type="number" placeholder="100" value={ww} onChange={e=>setWW(e.target.value)}/></div></div>{warmup&&<div style={{background:T.card,borderRadius:18,padding:"16px"}}><div style={{fontWeight:800,marginBottom:14}}>Разминочные подходы</div>{warmup.map((p,i)=>(<div key={i} style={{display:"flex",alignItems:"center",background:T.card2,borderRadius:14,padding:"14px 16px",marginBottom:10}}><div style={{background:T.accent+"22",color:T.accent,borderRadius:10,padding:"6px 12px",fontWeight:800,fontSize:15,marginRight:14}}>{p.pct}%</div><div><div style={{fontSize:20,fontWeight:800}}>{p.w} кг</div><div style={{fontSize:12,color:T.muted}}>× {p.reps} повт</div></div></div>))}<div style={{display:"flex",alignItems:"center",background:T.card2,borderRadius:14,padding:"14px 16px",border:`1px solid ${T.accent}44`}}><div style={{background:T.accent,color:"#000",borderRadius:10,padding:"6px 12px",fontWeight:800,fontSize:15,marginRight:14}}>100%</div><div><div style={{fontSize:20,fontWeight:800}}>{parseFloat(ww)} кг</div><div style={{fontSize:12,color:T.muted}}>Рабочий вес</div></div></div></div>}</div>}
-  </div>);
-}
-
-function CoachPage({T,workouts,prs,settings,chat,setChat,go}){
-  const [input,setInput]=useState("");const [loading,setLoading]=useState(false);const bottomRef=useRef(null);
-  const ctx=`Ты профессиональный персональный тренер. Отвечай на русском, кратко и по делу. Имя: ${settings.name}. Тренировок: ${workouts.length}. ЛР: ${Object.entries(prs).slice(0,5).map(([n,v])=>`${n} ${v}кг`).join(", ")||"нет"}.`;
-  const msgs=chat.length?chat:[{role:"bot",text:`Привет, ${settings.name}! 💪 Я твой ИИ-тренер. Спроси про технику, программу или питание.`}];
-  useEffect(()=>{bottomRef.current?.scrollIntoView({behavior:"smooth"});},[msgs,loading]);
-  const send=async()=>{if(!input.trim()||loading)return;const q=input.trim();setInput("");const newMsgs=[...msgs,{role:"user",text:q}];setChat(newMsgs);setLoading(true);try{const hist=newMsgs.slice(-8).map(m=>({role:m.role==="user"?"user":"assistant",content:m.text}));const res=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1000,system:ctx,messages:hist})});const d=await res.json();setChat(m=>[...m,{role:"bot",text:d.content?.find(c=>c.type==="text")?.text||"Ошибка."}]);}catch(e){setChat(m=>[...m,{role:"bot",text:"Ошибка соединения."}]);}setLoading(false);};
-  const quick=["Составь программу на 3 дня","Техника приседа","Сколько белка?","Как восстановиться?"];
-  return (<div style={{display:"flex",flexDirection:"column",height:"100vh"}}>
-    <div style={{padding:"12px 16px",borderBottom:`1px solid ${T.border}`,display:"flex",alignItems:"center",justifyContent:"space-between"}}><div style={{display:"flex",alignItems:"center",gap:12}}><button onClick={()=>go("home")} style={{background:"none",border:"none",color:T.accent,fontSize:15,cursor:"pointer",padding:0}}>← Назад</button><span style={{fontSize:18,fontWeight:800}}>🤖 ИИ-тренер</span></div>{chat.length>0&&<button onClick={()=>setChat([])} style={{background:"none",border:"none",color:T.muted,fontSize:12,cursor:"pointer",fontFamily:"inherit"}}>Очистить</button>}</div>
-    <div style={{flex:1,overflowY:"auto",padding:"16px"}}>{msgs.map((m,i)=>(<div key={i} style={{display:"flex",justifyContent:m.role==="user"?"flex-end":"flex-start",marginBottom:12}}><div style={{maxWidth:"82%",background:m.role==="user"?T.accent:T.card,color:m.role==="user"?"#000":T.text,borderRadius:m.role==="user"?"18px 18px 4px 18px":"18px 18px 18px 4px",padding:"12px 16px",fontSize:14,lineHeight:1.6,whiteSpace:"pre-wrap"}}>{m.text}</div></div>))}{loading&&<div style={{display:"flex",justifyContent:"flex-start",marginBottom:12}}><div style={{background:T.card,borderRadius:"18px 18px 18px 4px",padding:"12px 16px",color:T.muted,fontSize:14}}>Думаю...</div></div>}{msgs.length<=1&&<div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:8}}>{quick.map(q=><button key={q} onClick={()=>setInput(q)} style={{padding:"8px 14px",borderRadius:12,border:`1px solid ${T.border}`,background:T.card2,color:T.muted2,fontSize:13,cursor:"pointer",fontFamily:"inherit"}}>{q}</button>)}</div>}<div ref={bottomRef}/></div>
-    <div style={{padding:"12px 16px",borderTop:`1px solid ${T.border}`,display:"flex",gap:10}}><input type="text" placeholder="Задай вопрос..." value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>e.key==="Enter"&&send()} style={{flex:1}}/><button onClick={send} disabled={loading||!input.trim()} style={{background:T.accent,color:"#000",border:"none",borderRadius:12,padding:"12px 18px",fontWeight:800,fontSize:15,cursor:"pointer",fontFamily:"inherit",opacity:(!input.trim()||loading)?.5:1}}>→</button></div>
-  </div>);
-}
-
-function SettingsPage({T,settings,saveSettings,go,exportData}){
-  const [name,setName]=useState(settings.name||"Атлет");const [unit,setUnit]=useState(settings.unit||"кг");const [theme,setTheme]=useState(settings.theme||"dark");const [confirm,setConfirm]=useState(false);
-  const save=()=>saveSettings({...settings,name,unit,theme});
-  return (<div className="pe" style={{padding:"16px 16px 40px"}}>
-    <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:24}}><button onClick={()=>{save();go("home");}} style={{background:"none",border:"none",color:T.accent,fontSize:15,cursor:"pointer",padding:0}}>← Назад</button><span style={{fontSize:18,fontWeight:800}}>Настройки</span></div>
-    <div style={{background:T.card,borderRadius:18,padding:"16px",marginBottom:14}}><div style={{fontSize:12,color:T.muted,marginBottom:8}}>Имя</div><input type="text" value={name} onChange={e=>setName(e.target.value)}/></div>
-    <div style={{background:T.card,borderRadius:18,padding:"16px",marginBottom:14}}><div style={{fontSize:12,color:T.muted,marginBottom:10}}>Единицы</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>{["кг","фунты"].map(u=><button key={u} onClick={()=>setUnit(u)} style={{padding:"12px",borderRadius:12,border:"none",cursor:"pointer",fontWeight:700,fontFamily:"inherit",background:unit===u?T.accent:T.card2,color:unit===u?"#000":T.muted}}>{u}</button>)}</div></div>
-    <div style={{background:T.card,borderRadius:18,padding:"16px",marginBottom:14}}><div style={{fontSize:12,color:T.muted,marginBottom:10}}>Тема</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>{[["dark","🌙 Тёмная"],["light","☀️ Светлая"]].map(([k,l])=><button key={k} onClick={()=>setTheme(k)} style={{padding:"12px",borderRadius:12,border:"none",cursor:"pointer",fontWeight:700,fontFamily:"inherit",background:theme===k?T.accent:T.card2,color:theme===k?"#000":T.muted}}>{l}</button>)}</div></div>
-    <Btn T={T} v="accent" onClick={()=>{save();go("home");}} style={{marginBottom:10}}>Сохранить</Btn>
-    <Btn T={T} v="ghost" onClick={exportData} style={{marginBottom:10}}>⬇ Экспорт данных</Btn>
-    {!confirm?<Btn T={T} v="danger" onClick={()=>setConfirm(true)}>🗑 Сбросить всё</Btn>:<div style={{background:T.card,borderRadius:16,padding:"14px",textAlign:"center"}}><div style={{fontSize:14,color:T.muted,marginBottom:12}}>Удалить все данные?</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}><button onClick={()=>{localStorage.clear();window.location.reload();}} style={{padding:"12px",borderRadius:12,border:"none",background:T.red,color:"#fff",fontWeight:700,cursor:"pointer",fontFamily:"inherit"}}>Удалить</button><button onClick={()=>setConfirm(false)} style={{padding:"12px",borderRadius:12,border:`1px solid ${T.border}`,background:"none",color:T.text,cursor:"pointer",fontFamily:"inherit"}}>Отмена</button></div></div>}
-  </div>);
-}
-
-function AccountPage({T,settings,workouts,prs,streak,saveSettings,go,volOf}){
-  const [editing,setEditing]=useState(false);const [name,setName]=useState(settings.name||"Атлет");const [bio,setBio]=useState(settings.bio||"");const [age,setAge]=useState(settings.age||"");const [height,setHeight]=useState(settings.height||"");const [weight,setWeight]=useState(settings.weight||"");const [goal,setGoal]=useState(settings.goal||"strength");
-  const totalVol=Math.round(workouts.reduce((s,w)=>s+volOf(w),0));const totalSets=workouts.reduce((s,w)=>s+(w.exercises||[]).reduce((ss,ex)=>ss+(ex.sets||[]).length,0),0);
-  const firstDate=workouts.length?fmtDate(workouts[workouts.length-1].date):null;
-  const goalNames={"strength":"💪 Набор силы","muscle":"🏋️ Набор массы","fat":"🔥 Похудение","endurance":"🏃 Выносливость"};
-  const save=()=>{saveSettings({...settings,name,bio,age,height,weight,goal});setEditing(false);};
-  const initials=name.split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,2)||"?";
-  const topPRs=Object.entries(prs).sort((a,b)=>b[1]-a[1]).slice(0,5);
-  return (<div className="pe" style={{padding:"16px 16px 40px"}}>
-    <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:20}}><button onClick={()=>go("home")} style={{background:"none",border:"none",color:T.accent,fontSize:15,cursor:"pointer",padding:0}}>← Назад</button><span style={{fontSize:18,fontWeight:800}}>Мой аккаунт</span><button onClick={()=>editing?save():setEditing(true)} style={{background:"none",border:"none",color:T.accent,fontSize:15,cursor:"pointer",fontFamily:"inherit",fontWeight:700}}>{editing?"Сохранить":"Изменить"}</button></div>
-    <div style={{display:"flex",flexDirection:"column",alignItems:"center",marginBottom:24}}><div style={{width:88,height:88,borderRadius:"50%",background:`linear-gradient(135deg,${T.accent},${T.orange})`,display:"flex",alignItems:"center",justifyContent:"center",fontSize:32,fontWeight:800,color:"#000",marginBottom:12}}>{initials}</div>{editing?<input type="text" value={name} onChange={e=>setName(e.target.value)} style={{textAlign:"center",fontSize:20,fontWeight:800,marginBottom:8,maxWidth:240}}/>:<div style={{fontSize:22,fontWeight:800,marginBottom:4}}>{name}</div>}{editing?<textarea placeholder="О себе..." value={bio} onChange={e=>setBio(e.target.value)} rows={2} style={{textAlign:"center",fontSize:13,maxWidth:280}}/>:<div style={{fontSize:13,color:T.muted,textAlign:"center",maxWidth:280}}>{bio||"Нет описания"}</div>}{firstDate&&<div style={{fontSize:12,color:T.muted,marginTop:6}}>В приложении с {firstDate}</div>}</div>
-    <div style={{background:T.card,borderRadius:18,padding:"16px",marginBottom:14}}><div style={{fontSize:13,fontWeight:700,marginBottom:12}}>Физические данные</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr 1fr",gap:10,marginBottom:12}}>{[["Возраст",age,setAge,"лет"],["Рост",height,setHeight,"см"],["Вес",weight,setWeight,"кг"]].map(([l,v,fn,u])=>(<div key={l} style={{background:T.card2,borderRadius:12,padding:"10px",textAlign:"center"}}><div style={{fontSize:11,color:T.muted,marginBottom:4}}>{l}</div>{editing?<input type="number" value={v} onChange={e=>fn(e.target.value)} style={{textAlign:"center",padding:"4px",fontSize:16,fontWeight:700}}/>:<div style={{fontSize:18,fontWeight:800,color:T.accent}}>{v||"—"}<span style={{fontSize:11,color:T.muted,fontWeight:400}}> {v?u:""}</span></div>}</div>))}</div><div style={{fontSize:12,color:T.muted,marginBottom:8}}>Цель</div>{editing?<div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:8}}>{Object.entries(goalNames).map(([k,l])=>(<button key={k} onClick={()=>setGoal(k)} style={{padding:"10px",borderRadius:12,border:`1px solid ${goal===k?T.accent:T.border}`,background:goal===k?T.accent+"22":T.card2,color:goal===k?T.accent:T.muted,fontSize:13,cursor:"pointer",fontFamily:"inherit",fontWeight:goal===k?700:400}}>{l}</button>))}</div>:<div style={{background:T.card2,borderRadius:12,padding:"10px 14px",fontSize:14,fontWeight:600,color:T.accent}}>{goalNames[goal]||"Не указана"}</div>}</div>
-    <div style={{background:T.card,borderRadius:18,padding:"16px",marginBottom:14}}><div style={{fontSize:13,fontWeight:700,marginBottom:12}}>Статистика</div><div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>{[["🏋️ Тренировок",workouts.length],["📦 Подходов",totalSets],["⚡ Объём",totalVol.toLocaleString()+" кг"],["🏆 Рекорды",Object.keys(prs).length]].map(([l,v])=>(<div key={l} style={{background:T.card2,borderRadius:12,padding:"12px",textAlign:"center"}}><div style={{fontSize:20,fontWeight:800,color:T.accent}}>{v}</div><div style={{fontSize:12,color:T.muted,marginTop:2}}>{l}</div></div>))}</div>{streak>0&&<div style={{background:T.card2,borderRadius:12,padding:"12px",display:"flex",alignItems:"center",gap:10,marginTop:10}}><span style={{fontSize:24}}>🔥</span><div style={{fontWeight:700,color:T.accent}}>Стрик: {streak} {streak===1?"день":streak<5?"дня":"дней"}</div></div>}</div>
-    {topPRs.length>0&&<div style={{background:T.card,borderRadius:18,padding:"16px",marginBottom:14}}><div style={{fontSize:13,fontWeight:700,marginBottom:12}}>🥇 Топ рекордов</div>{topPRs.map(([n,val],i)=>(<div key={n} style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"8px 0",borderBottom:i<topPRs.length-1?`1px solid ${T.border}`:"none"}}><div style={{display:"flex",alignItems:"center",gap:10}}><span style={{fontSize:16,width:24,textAlign:"center"}}>{["🥇","🥈","🥉","4️⃣","5️⃣"][i]}</span><span style={{fontSize:14}}>{n}</span></div><span style={{fontSize:16,fontWeight:800,color:T.accent}}>{val} кг</span></div>))}</div>}
-    {editing&&<Btn T={T} v="accent" onClick={save} style={{marginTop:4}}>Сохранить изменения</Btn>}
-  </div>);
-}
-
-ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
-  </script>
+  <!-- Порядок важен: core → данные → утилиты → примитивы → страницы → приложение → запуск.
+       При деплое поднимать v= во всех строках сразу (см. ROADMAP, «Сброс кеша»). -->
+  <script src="js/core.js?v=20260826"></script>
+  <script src="js/const.js?v=20260826"></script>
+  <script src="js/utils.js?v=20260826"></script>
+  <script src="js/db.js?v=20260826"></script>
+  <script src="js/ai.js?v=20260826"></script>
+  <script src="js/muscles.js?v=20260826"></script>
+  <script src="js/ui.js?v=20260826"></script>
+  <script src="js/bodymap.js?v=20260826"></script>
+  <script src="js/exicon.js?v=20260826"></script>
+  <script src="js/widgets.js?v=20260826"></script>
+  <script src="js/analysis/core.js?v=20260826"></script>
+  <script src="js/analysis/trend.js?v=20260826"></script>
+  <script src="js/analysis/insights.js?v=20260826"></script>
+  <script src="js/pages/onboarding.js?v=20260826"></script>
+  <script src="js/pages/home.js?v=20260826"></script>
+  <script src="js/pages/workout.js?v=20260826"></script>
+  <script src="js/pages/programs.js?v=20260826"></script>
+  <script src="js/pages/history.js?v=20260826"></script>
+  <script src="js/pages/progress.js?v=20260826"></script>
+  <script src="js/pages/achievements.js?v=20260826"></script>
+  <script src="js/pages/calculator.js?v=20260826"></script>
+  <script src="js/pages/coach.js?v=20260826"></script>
+  <script src="js/pages/settings.js?v=20260826"></script>
+  <script src="js/pages/account.js?v=20260826"></script>
+  <script src="js/app.js?v=20260826"></script>
+  <script src="js/boot.js?v=20260826"></script>
 </body>
 </html>
