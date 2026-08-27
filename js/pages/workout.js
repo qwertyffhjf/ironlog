@@ -74,6 +74,7 @@ function WorkoutPage({
     setSearch("");
   };
   const EQUIPS = ["Все", "Штанга", "Гантели", "Тренажёр", "Без веса"];
+  const goal = sessionGoal(draft);
   return h("div", {
     style: {
       paddingBottom: 100
@@ -104,7 +105,7 @@ function WorkoutPage({
       color: T.muted,
       marginTop: 1
     }
-  }, "⏱ ", fmtDur(wDur), " · 🏋️ ", Math.round(curVol), " ", unit)), h("button", {
+  }, "⏱ ", fmtDur(wDur), " · 🏋️ ", Math.round(curVol), " ", unit, goal && h("span", { style: { color: GOAL_UI[goal.zone].color, marginLeft: 6, fontWeight: 700 } }, GOAL_UI[goal.zone].icon, " ", GOAL_UI[goal.zone].label))), h("button", {
     onClick: requestFinish,
     style: {
       background: T.accent,
@@ -238,6 +239,10 @@ function WorkoutPage({
       pPct = plan ? Math.min(100, ex.sets.length / plan.sets * 100) : null;
     const last = lastResult(ex.name);
     const exData = exByName[ex.name];
+    const working = ex.sets.filter(s => (s.r || 0) > 0);
+    const refSet = working[0] || null;
+    const prog = progressionHint(last?.sets, plan, ex.name);
+    const nextTgt = plan?.reps || (refSet ? ((expectedReps(refSet, parseFloat(gi(ei, "w")) || refSet.w, working.length) || {}).reps) : (last?.sets?.[0]?.r || null));
     return h("div", {
       key: ei,
       style: {
@@ -371,7 +376,7 @@ function WorkoutPage({
         color: T.blue,
         marginLeft: 4
       }
-    }, "1RM≈", calc1RM(Math.max(...last.sets.map(s => s.w)), last.sets[0]?.r || 1), " ", unit)), plan && h("div", {
+    }, "1RM≈", calc1RM(Math.max(...last.sets.map(s => s.w)), last.sets[0]?.r || 1), " ", unit)), prog && h("div", { style: { display: "flex", alignItems: "center", gap: 6, background: T.green + "18", border: `1px solid ${T.green}55`, borderRadius: 10, padding: "8px 12px", marginBottom: 10, fontSize: 12, color: T.green, fontWeight: 700 } }, "💡 Пора поднять вес: ", prog.fromW, " → ", prog.toW, " ", unit), plan && h("div", {
       style: {
         marginBottom: 10
       }
@@ -468,7 +473,7 @@ function WorkoutPage({
         color: T.muted,
         fontWeight: 400
       }
-    }, "×"), " ", set.r), set.w > 0 && prs[ex.name] && set.w >= prs[ex.name] && h("span", {
+    }, "×"), " ", set.r), (() => { const fb = setCommentary({ weight: set.w, reps: set.r, setIndex: si2, refSet: refSet, planReps: plan && plan.reps }); return fb && h("span", { style: { fontSize: 11, fontWeight: 700, color: fb.color, marginRight: 4, whiteSpace: "nowrap" } }, fb.label); })(), set.w > 0 && prs[ex.name] && set.w >= prs[ex.name] && h("span", {
       style: {
         color: T.accent,
         fontSize: 11
@@ -498,7 +503,7 @@ function WorkoutPage({
         cursor: "pointer",
         lineHeight: 1
       }
-    }, "×"))), h("div", {
+    }, "×"))), nextTgt && h("div", { style: { fontSize: 12, color: T.muted2, marginTop: 8 } }, "Цель след. подхода: ~", nextTgt, " повт"), h("div", {
       style: {
         display: "grid",
         gridTemplateColumns: "1fr 1fr",

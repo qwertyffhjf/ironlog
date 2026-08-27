@@ -19,6 +19,7 @@ const SHELL = [
   './js/analysis/core.js',
   './js/analysis/muscle.js',
   './js/analysis/balance.js',
+  './js/analysis/feedback.js',
   './js/analysis/trend.js',
   './js/analysis/insights.js',
   './js/ui.js',

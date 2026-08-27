@@ -12,7 +12,7 @@ const sb = {
 sb.globalThis = sb;
 vm.createContext(sb);
 for (const f of ['js/core.js', 'js/const.js', 'js/utils.js', 'js/db.js', 'js/muscles.js',
-                 'js/analysis/core.js', 'js/analysis/muscle.js', 'js/analysis/balance.js', 'js/analysis/trend.js']) {
+                 'js/analysis/core.js', 'js/analysis/muscle.js', 'js/analysis/balance.js', 'js/analysis/feedback.js', 'js/analysis/trend.js']) {
   vm.runInContext(fs.readFileSync('build/' + f, 'utf8'), sb, { filename: f });
 }
 const g = n => vm.runInContext(n, sb);
