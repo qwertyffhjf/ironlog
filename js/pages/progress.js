@@ -1,9 +1,197 @@
 // IronLog — страница
 
+// Одна строка мышцы: имя · шкала объёма (заливка до MRV, цвет по зоне) · подходы + зона.
+function MuscleRow({ T, r }) {
+  const col = ZONE_COLOR[r.zone] || T.muted;
+  return h("div", {
+    style: { display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }
+  },
+    h("div", {
+      style: { width: 88, fontSize: 12, color: T.muted2, flexShrink: 0, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }
+    }, r.muscle),
+    h("div", {
+      style: { flex: 1, height: 8, borderRadius: 99, background: T.border, overflow: "hidden" }
+    }, h("div", {
+      style: { height: "100%", width: (r.fill * 100).toFixed(0) + "%", background: col, borderRadius: 99, transition: "width .5s" }
+    })),
+    h("div", { style: { width: 66, textAlign: "right", flexShrink: 0, fontSize: 12 } },
+      h("span", { style: { color: col, fontWeight: 700 } }, r.sets),
+      h("span", { style: { color: T.muted, fontSize: 10, marginLeft: 4 } }, ZONE_LABEL[r.zone])
+    )
+  );
+}
+
+// Мини-график скользящего объёма (линия), тянется на всю ширину.
+function Sparkline({ T, values, max }) {
+  const w = 280, hgt = 42, n = values.length;
+  if (n < 2) return null;
+  const step = w / (n - 1);
+  const d = values.map((v, i) => {
+    const x = i * step;
+    const y = hgt - (v / max) * (hgt - 6) - 3;
+    return (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1);
+  }).join(" ");
+  return h("svg", {
+    viewBox: `0 0 ${w} ${hgt}`, width: "100%", height: hgt, preserveAspectRatio: "none", style: { display: "block" }
+  }, h("path", {
+    d, fill: "none", stroke: T.accent, strokeWidth: 2, strokeLinejoin: "round", strokeLinecap: "round"
+  }));
+}
+
+// Карточка «Соотношения силы»: перекос между парными движениями.
+function StrengthRatioCard({ T, workouts }) {
+  const rows = useMemo(() => strengthRatios(workouts), [workouts]);
+  if (!rows.length) return null;
+
+  return h("div", {
+    style: { background: T.card, borderRadius: 18, padding: 16, marginBottom: 20 }
+  },
+    h("div", { style: { fontWeight: 800, marginBottom: 2 } }, "Соотношения силы"),
+    h("div", { style: { fontSize: 12, color: T.muted, marginBottom: 14 } }, "баланс между парными движениями, по оценке 1ПМ"),
+    rows.map(r => {
+      const col = r.status === "ok" ? T.green : T.orange;
+      // шкала с запасом по краям; зелёная зона [lo..hi], маркер на ratio
+      const s0 = r.lo * 0.6, s1 = r.hi * 1.4;
+      const norm = x => Math.max(0, Math.min(1, (x - s0) / (s1 - s0)));
+      const loX = norm(r.lo) * 100, hiX = norm(r.hi) * 100, mX = norm(r.ratio) * 100;
+      return h("div", { key: r.id, style: { marginBottom: 16 } },
+        h("div", {
+          style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }
+        },
+          h("span", { style: { fontSize: 13, fontWeight: 700 } }, r.label),
+          h("span", { style: { fontSize: 13, fontWeight: 800, color: col } }, r.ratio.toFixed(2))
+        ),
+        // трек со здоровой зоной и маркером
+        h("div", { style: { position: "relative", height: 10, borderRadius: 99, background: T.border, marginBottom: 6 } },
+          h("div", { style: { position: "absolute", left: loX + "%", width: (hiX - loX) + "%", top: 0, height: "100%", background: T.green + "44", borderRadius: 99 } }),
+          h("div", { style: { position: "absolute", left: "calc(" + mX + "% - 2px)", top: -2, width: 4, height: 14, borderRadius: 2, background: col } })
+        ),
+        h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 11, color: T.muted2, marginBottom: 4 } },
+          h("span", null, r.aName, " ", r.aE1RM),
+          h("span", null, r.bName, " ", r.bE1RM)
+        ),
+        r.status !== "ok" && h("div", { style: { fontSize: 12, color: T.muted2, lineHeight: 1.5 } }, "→ ", r.msg)
+      );
+    })
+  );
+}
+
+// Карточка «Риск травмы»: ACWR — острая недельная нагрузка к хронической.
+function InjuryRiskCard({ T, workouts, unit }) {
+  const a = useMemo(() => acwr(workouts), [workouts]);
+  if (a.status === "nodata") return null;
+  const ui = ACWR_UI[a.status];
+  // шкала 0..2, зоны: 0–0.8 · 0.8–1.3 · 1.3–1.5 · 1.5+
+  const mX = Math.max(0, Math.min(1, a.ratio / 2)) * 100;
+  const zones = [
+    { to: 0.8, c: "#4488ff" }, { to: 1.3, c: "#44ff88" },
+    { to: 1.5, c: "#ff8c00" }, { to: 2.0, c: "#ff4444" }
+  ];
+  let prev = 0;
+  return h("div", {
+    style: { background: T.card, borderRadius: 18, padding: 16, marginBottom: 20 }
+  },
+    h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 2 } },
+      h("div", { style: { fontWeight: 800 } }, "Риск травмы"),
+      h("div", { style: { fontSize: 20, fontWeight: 800, color: ui.color } }, a.ratio.toFixed(2))
+    ),
+    h("div", { style: { fontSize: 12, color: ui.color, fontWeight: 700, marginBottom: 12 } }, ui.label),
+    h("div", { style: { position: "relative", height: 10, borderRadius: 99, overflow: "hidden", display: "flex", marginBottom: 6 } },
+      zones.map((z, i) => {
+        const w = (z.to - prev) / 2 * 100; prev = z.to;
+        return h("div", { key: i, style: { width: w + "%", height: "100%", background: z.c + "55" } });
+      })
+    ),
+    h("div", { style: { position: "relative", height: 0 } },
+      h("div", { style: { position: "absolute", left: "calc(" + mX + "% - 2px)", top: -16, width: 4, height: 14, borderRadius: 2, background: ui.color } })
+    ),
+    h("div", { style: { display: "flex", justifyContent: "space-between", fontSize: 11, color: T.muted, marginBottom: 10 } },
+      h("span", null, "остр. ", a.acute, " ", unit),
+      h("span", null, "хрон. ", a.chronic, " ", unit, "/нед")
+    ),
+    ACWR_ADVICE[a.status] && h("div", { style: { fontSize: 12, color: T.muted2, lineHeight: 1.5 } }, ACWR_ADVICE[a.status])
+  );
+}
+
+// Карточка «Объём по мышцам»: тепловая карта тела + разбор по зонам + скользящий объём.
+function MuscleVolumeCard({ T, workouts, sex }) {
+  const load = useMemo(() => bodyLoad(workouts), [workouts]);
+  const rows = useMemo(() => muscleBreakdown(workouts), [workouts]);
+  const roll = useMemo(() => rollingVolume(workouts, { days: 84, window: 14 }), [workouts]);
+  if (!rows.some(r => r.sets > 0)) return null;
+
+  const groups = [];
+  rows.forEach(r => {
+    let g = groups.find(x => x.grp === r.grp);
+    if (!g) groups.push(g = { grp: r.grp, items: [] });
+    g.items.push(r);
+  });
+
+  const vals = roll.map(p => p.value);
+  const vmax = Math.max(1, ...vals);
+
+  return h("div", {
+    style: { background: T.card, borderRadius: 18, padding: 16, marginBottom: 20 }
+  },
+    h("div", { style: { fontWeight: 800, marginBottom: 2 } }, "Объём по мышцам"),
+    h("div", { style: { fontSize: 12, color: T.muted, marginBottom: 12 } }, "рабочих подходов в неделю · окно 28 дней"),
+    h("div", { style: { display: "flex", justifyContent: "center", marginBottom: 6 } },
+      h(BodyMap, { sex: sex || "male", load: load, size: 150 })
+    ),
+    groups.map(g => h(Frag, { key: g.grp },
+      h("div", {
+        style: { fontSize: 11, fontWeight: 700, color: GC[g.grp] || T.muted2, textTransform: "uppercase", letterSpacing: .4, margin: "12px 0 6px" }
+      }, g.grp),
+      g.items.map(r => h(MuscleRow, { key: r.muscle, T: T, r: r }))
+    )),
+    vals.length > 1 && h("div", { style: { marginTop: 16 } },
+      h("div", { style: { fontSize: 12, color: T.muted2, marginBottom: 6 } }, "Скользящий объём, подх/нед"),
+      h(Sparkline, { T: T, values: vals, max: vmax })
+    )
+  );
+}
+
+// Годовая карта активности — контриб-граф: недели-столбцы, дни пн→вс, цвет по объёму.
+function ActivityHeatmap({ T, workouts }) {
+  const cal = useMemo(() => activityCalendar(workouts, { weeks: 53 }), [workouts]);
+  if (!cal.activeDays) return null;
+  const levelColor = lv => lv === 0 ? T.border : T.accent + _a2([0, .30, .5, .72, 1][lv]);
+  const cell = 11, gap = 3;
+  return h("div", {
+    style: { background: T.card, borderRadius: 18, padding: 16, marginBottom: 20 }
+  },
+    h("div", {
+      style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }
+    },
+      h("div", { style: { fontWeight: 800 } }, "Активность за год"),
+      h("div", { style: { fontSize: 12, color: T.muted2 } }, cal.activeDays, " дн · ", cal.totalSets, " подх")
+    ),
+    h("div", { style: { overflowX: "auto", paddingBottom: 4 } },
+      h("div", { style: { display: "flex", gap: gap } },
+        cal.weeks.map((col, wi) => h("div", {
+          key: wi, style: { display: "flex", flexDirection: "column", gap: gap }
+        }, col.map((c, di) => h("div", {
+          key: di,
+          title: fmtDateShort(c.day) + ": " + c.sets + " подх",
+          style: { width: cell, height: cell, borderRadius: 3, background: c.future ? "transparent" : levelColor(c.level) }
+        }))))
+      )
+    ),
+    h("div", {
+      style: { display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5, marginTop: 8, fontSize: 10, color: T.muted }
+    },
+      "меньше",
+      [0, 1, 2, 3, 4].map(lv => h("div", { key: lv, style: { width: 9, height: 9, borderRadius: 2, background: levelColor(lv) } })),
+      "больше"
+    )
+  );
+}
+
 function ProgressPage({
   T,
   workouts,
   prs,
+  settings,
   go
 }) {
   const [sel, setSel] = useState(null);
@@ -21,15 +209,6 @@ function ProgressPage({
   const keys = search ? allKeys.filter(k => k.toLowerCase().includes(search.toLowerCase())) : allKeys;
   const cur = sel && keys.includes(sel) ? sel : keys[0] || null;
   const pts = cur ? data[cur]?.slice(-10) : [];
-  const balance = {};
-  Object.keys(GROUPS).forEach(g => {
-    balance[g] = 0;
-  });
-  workouts.slice(0, 30).forEach(w => w.exercises?.forEach(ex => {
-    const g = exByName[ex.name]?.g;
-    if (g && balance[g] !== undefined) balance[g] += (ex.sets || []).length;
-  }));
-  const maxBal = Math.max(...Object.values(balance), 1);
   const trends = allTrends(workouts);
   const prMap = analysis.prs(workouts);
   const curTrend = cur ? trends[cur] : null;
@@ -62,54 +241,7 @@ function ProgressPage({
       fontSize: 18,
       fontWeight: 800
     }
-  }, "Прогресс")), h("div", {
-    style: {
-      background: T.card,
-      borderRadius: 18,
-      padding: "16px",
-      marginBottom: 20
-    }
-  }, h("div", {
-    style: {
-      fontWeight: 800,
-      marginBottom: 12
-    }
-  }, "Баланс нагрузки"), Object.entries(balance).map(([g, v]) => h("div", {
-    key: g,
-    style: {
-      marginBottom: 8
-    }
-  }, h("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      fontSize: 13,
-      marginBottom: 3
-    }
-  }, h("span", {
-    style: {
-      color: T.muted2
-    }
-  }, g), h("span", {
-    style: {
-      color: GC[g],
-      fontWeight: 700
-    }
-  }, v, " подх")), h("div", {
-    style: {
-      height: 7,
-      borderRadius: 99,
-      background: T.border
-    }
-  }, h("div", {
-    style: {
-      height: "100%",
-      width: `${v / maxBal * 100}%`,
-      background: GC[g],
-      borderRadius: 99,
-      transition: "width .5s"
-    }
-  }))))), allKeys.length === 0 ? h("div", {
+  }, "Прогресс")), h(StrengthRatioCard, { T: T, workouts: workouts }), h(InjuryRiskCard, { T: T, workouts: workouts, unit: unit }), h(MuscleVolumeCard, { T: T, workouts: workouts, sex: settings && settings.sex }), h(ActivityHeatmap, { T: T, workouts: workouts }), allKeys.length === 0 ? h("div", {
     style: {
       textAlign: "center",
       color: T.muted,

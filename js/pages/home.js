@@ -197,6 +197,10 @@ function HomePage({
     T: T,
     workouts: workouts,
     go: go
+  }), h(InjuryAlert, {
+    T: T,
+    workouts: workouts,
+    go: go
   }), draft && h("div", {
     style: {
       background: T.card,

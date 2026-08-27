@@ -1,7 +1,7 @@
 // IronLog — service worker
 // При каждом деплое менять CACHE и v= в index.html.
 
-const CACHE = 'ironlog-20260826';
+const CACHE = 'ironlog-20260827';
 
 const SHELL = [
   './',
@@ -17,6 +17,8 @@ const SHELL = [
   './js/ai.js',
   './js/muscles.js',
   './js/analysis/core.js',
+  './js/analysis/muscle.js',
+  './js/analysis/balance.js',
   './js/analysis/trend.js',
   './js/analysis/insights.js',
   './js/ui.js',

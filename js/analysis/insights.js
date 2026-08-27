@@ -100,3 +100,27 @@ function PlateauAlert({ T, workouts, go }) {
     }))
   );
 }
+
+
+// Баннер на главной — только при резком скачке объёма (ACWR > 1.5).
+// Как и PlateauAlert, молчит, когда тревожить не о чем.
+function InjuryAlert({ T, workouts, go }) {
+  const a = acwr(workouts);
+  if (a.status !== "high") return null;
+  const ui = ACWR_UI.high;
+  return h("div", {
+    style: { background: T.card, borderRadius: 18, padding: "16px", marginBottom: 12, borderLeft: `3px solid ${ui.color}` }
+  },
+    h("div", {
+      style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }
+    },
+      h("div", { style: { fontWeight: 800, color: ui.color } }, "Резкий скачок объёма"),
+      go && h("button", {
+        onClick: () => go("progress"),
+        style: { background: "none", border: "none", color: T.accent, fontSize: 12, cursor: "pointer", fontFamily: "inherit", padding: 0 }
+      }, "Прогресс →")
+    ),
+    h("div", { style: { fontSize: 12, color: T.muted2, lineHeight: 1.5 } }, ACWR_ADVICE.high),
+    h("div", { style: { fontSize: 11, color: T.muted, marginTop: 6 } }, "ACWR ", a.ratio.toFixed(2), " · норма до 1.3")
+  );
+}

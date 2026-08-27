@@ -1,8 +1,14 @@
 // IronLog — карта тела
 
+// Альфа-канал (0..1) в 2-значный hex для цвета вида "#rrggbbAA".
+function _a2(x) {
+  return Math.round(Math.max(0, Math.min(1, x)) * 255).toString(16).padStart(2, "0");
+}
+
 function BodyMap({
   sex = "male",
   active = [],
+  load = null,
   size = 160
 }) {
   const vW = 200,
@@ -79,13 +85,17 @@ function BodyMap({
     stroke: "#383838",
     strokeWidth: "1"
   })), Object.entries(muscleDefs).map(([grp, paths]) => {
-    const on = active.includes(grp),
-      col = GC[grp] || "#888";
+    const col = GC[grp] || "#888";
+    // load задан → тепловая карта (непрозрачность по интенсивности),
+    // иначе прежний бинарный режим active.
+    const lv = load ? (load[grp] || 0) : null;
+    const on = lv === null ? active.includes(grp) : lv > 0.02;
+    const fillA = lv === null ? (on ? "bb" : "20") : _a2(0.12 + lv * 0.83);
     return paths.map((d, i) => h("path", {
       key: grp + i,
       d: d,
-      fill: on ? col + "bb" : col + "20",
-      stroke: on ? col : col + "50",
+      fill: col + fillA,
+      stroke: on ? col : col + "40",
       strokeWidth: on ? 1.5 : 0.5,
       style: {
         transition: "fill .3s"
