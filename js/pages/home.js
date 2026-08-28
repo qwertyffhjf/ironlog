@@ -324,7 +324,7 @@ function HomePage({
     T: T,
     v: "dark",
     onClick: () => go("account")
-  }, "👤 Аккаунт")), workouts.length > 0 && h(Btn, {
+  }, "👤 Аккаунт")), workouts.length > 0 && h(Btn, { T: T, v: "dark", onClick: () => go("share"), style: { marginTop: 4 } }, "📤 Поделиться прогрессом"), workouts.length > 0 && h(Btn, {
     T: T,
     v: "ghost",
     onClick: exportData,

@@ -1,6 +1,6 @@
 # Тесты
 
-Шесть прогонов, все на Node без браузера.
+Восемь прогонов, все на Node без браузера.
 
 | Файл | Что проверяет |
 |---|---|
@@ -10,12 +10,14 @@
 | `test_muscle.js` | Мышечный слой: недельные подходы на мышцу, зоны MEV/MAV/MRV, нагрузка групп для карты тела, скользящий объём, календарь активности, пустые данные |
 | `test_balance.js` | Баланс силы: соотношения парных движений и перекос; ACWR (острая/хроническая нагрузка) и зоны риска; пустые данные |
 | `test_feedback.js` | Фидбек по подходам: цель сессии по зонам повторов, ожидаемые повторы с усталостью, оценка подхода (в цель/недобор/+вес), подсказка прогрессии |
+| `test_share.js` | Карточки шеринга: сбор данных (сводка, серия, топ, рекорды, мышцы, месяц) и `drawShareCard` на фейковом 2D-контексте |
+| `test_data.js` | Календарный фильтр (пресеты, произвольный диапазон, длина периода) и импорт: CSV Hevy/Strong (`,`/`;`, «Weight (kg)»), сводка для ИИ |
 
 Запуск (нужны `react` и `react-dom` в `node_modules`):
 
 ```bash
 npm install react@18 react-dom@18
-node smoke.js && node test_analysis.js && node test_muscle.js && node test_balance.js && node test_feedback.js && node test_render.js
+node smoke.js && node test_analysis.js && node test_muscle.js && node test_balance.js && node test_feedback.js && node test_share.js && node test_data.js && node test_render.js
 ```
 
 Плюс синтаксис:
@@ -30,4 +32,5 @@ for f in js/*.js js/analysis/*.js js/pages/*.js sw.js; do node --check "$f" || e
 - `BodyMap` — чистые функции нагрузки покрыты в `test_muscle.js`; сам SVG-рендер heatmap проверяется только по факту
 - `WorkoutPage` — логика фидбека покрыта в `test_feedback.js`; таймер отдыха и ввод в реальном времени не проверяются
 - `ai.js` — сеть не мокается, проверен только синтаксис
+- Canvas-рендер карточек — `drawShareCard` покрыт на фейковом контексте; пиксели и Web Share проверяются только в браузере
 - Service worker — не тестируется, нужен браузер

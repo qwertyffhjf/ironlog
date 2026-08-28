@@ -114,10 +114,11 @@ function InjuryRiskCard({ T, workouts, unit }) {
 }
 
 // Карточка «Объём по мышцам»: тепловая карта тела + разбор по зонам + скользящий объём.
-function MuscleVolumeCard({ T, workouts, sex }) {
-  const load = useMemo(() => bodyLoad(workouts), [workouts]);
-  const rows = useMemo(() => muscleBreakdown(workouts), [workouts]);
-  const roll = useMemo(() => rollingVolume(workouts, { days: 84, window: 14 }), [workouts]);
+function MuscleVolumeCard({ T, workouts, sex, days }) {
+  const win = days || 28;
+  const load = useMemo(() => bodyLoad(workouts, win), [workouts, win]);
+  const rows = useMemo(() => muscleBreakdown(workouts, win), [workouts, win]);
+  const roll = useMemo(() => rollingVolume(workouts, { days: Math.min(365, Math.max(56, win)), window: 14 }), [workouts, win]);
   if (!rows.some(r => r.sets > 0)) return null;
 
   const groups = [];
@@ -187,6 +188,39 @@ function ActivityHeatmap({ T, workouts }) {
   );
 }
 
+// Календарный фильтр: пресеты + произвольный диапазон. Влияет на всю
+// аналитику страницы (кроме годовой карты активности).
+function CalendarFilter({ T, range, setRange }) {
+  const isCustom = range && typeof range === "object";
+  const [open, setOpen] = useState(isCustom);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const chip = (active, label, on, key) => h("button", {
+    key: key,
+    onClick: on,
+    style: {
+      background: active ? T.accent : (T.card2 || T.card), color: active ? "#000" : T.muted2,
+      border: "none", borderRadius: 99, padding: "6px 12px", fontSize: 12, fontWeight: 700,
+      cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap"
+    }
+  }, label);
+  const apply = (f, t) => {
+    const ff = Date.parse(f), tt = Date.parse(t);
+    if (isFinite(ff) && isFinite(tt)) setRange({ from: ff, to: tt + 86399000 });
+  };
+  return h("div", { style: { marginBottom: 18 } },
+    h("div", { style: { display: "flex", gap: 6, flexWrap: "wrap" } },
+      RANGE_PRESETS.map(pp => chip(!isCustom && range === pp.id, pp.label, () => { setOpen(false); setRange(pp.id); }, pp.id)),
+      chip(isCustom, "Диапазон", () => setOpen(true), "custom")
+    ),
+    open && h("div", { style: { display: "flex", gap: 8, marginTop: 8, alignItems: "center" } },
+      h("input", { type: "date", value: from, onChange: e => { setFrom(e.target.value); apply(e.target.value, to); }, style: { flex: 1 } }),
+      h("span", { style: { color: T.muted } }, "—"),
+      h("input", { type: "date", value: to, onChange: e => { setTo(e.target.value); apply(from, e.target.value); }, style: { flex: 1 } })
+    )
+  );
+}
+
 function ProgressPage({
   T,
   workouts,
@@ -196,8 +230,11 @@ function ProgressPage({
 }) {
   const [sel, setSel] = useState(null);
   const [search, setSearch] = useState("");
+  const [range, setRange] = useState("all");
+  const filtered = useMemo(() => filterByRange(workouts, range), [workouts, range]);
+  const rDays = useMemo(() => rangeDays(range, workouts), [range, workouts]);
   const data = {};
-  [...workouts].reverse().forEach(w => w.exercises?.forEach(ex => {
+  [...filtered].reverse().forEach(w => w.exercises?.forEach(ex => {
     if (!data[ex.name]) data[ex.name] = [];
     const mx = Math.max(...(ex.sets || []).map(s => s.w), 0);
     if (mx > 0) data[ex.name].push({
@@ -209,8 +246,8 @@ function ProgressPage({
   const keys = search ? allKeys.filter(k => k.toLowerCase().includes(search.toLowerCase())) : allKeys;
   const cur = sel && keys.includes(sel) ? sel : keys[0] || null;
   const pts = cur ? data[cur]?.slice(-10) : [];
-  const trends = allTrends(workouts);
-  const prMap = analysis.prs(workouts);
+  const trends = allTrends(filtered);
+  const prMap = analysis.prs(filtered);
   const curTrend = cur ? trends[cur] : null;
   const curPR = cur ? prMap[cur] : null;
   const unit = settingsUnitHint();
@@ -241,7 +278,7 @@ function ProgressPage({
       fontSize: 18,
       fontWeight: 800
     }
-  }, "Прогресс")), h(StrengthRatioCard, { T: T, workouts: workouts }), h(InjuryRiskCard, { T: T, workouts: workouts, unit: unit }), h(MuscleVolumeCard, { T: T, workouts: workouts, sex: settings && settings.sex }), h(ActivityHeatmap, { T: T, workouts: workouts }), allKeys.length === 0 ? h("div", {
+  }, "Прогресс")), h(CalendarFilter, { T: T, range: range, setRange: setRange }), h(StrengthRatioCard, { T: T, workouts: filtered }), h(InjuryRiskCard, { T: T, workouts: filtered, unit: unit }), h(MuscleVolumeCard, { T: T, workouts: filtered, sex: settings && settings.sex, days: rDays }), h(ActivityHeatmap, { T: T, workouts: workouts }), allKeys.length === 0 ? h("div", {
     style: {
       textAlign: "center",
       color: T.muted,

@@ -7,6 +7,8 @@ function AccountPage({
   prs,
   streak,
   saveSettings,
+  importWorkouts,
+  exportData,
   go,
   volOf
 }) {
@@ -17,6 +19,8 @@ function AccountPage({
   const [height, setHeight] = useState(settings.height || "");
   const [weight, setWeight] = useState(settings.weight || "");
   const [goal, setGoal] = useState(settings.goal || "strength");
+  const [dmsg, setDmsg] = useState("");
+  const [copied, setCopied] = useState(false);
   const totalVol = Math.round(workouts.reduce((s, w) => s + volOf(w), 0));
   const totalSets = workouts.reduce((s, w) => s + (w.exercises || []).reduce((ss, ex) => ss + (ex.sets || []).length, 0), 0);
   const firstDate = workouts.length ? fmtDate(workouts[workouts.length - 1].date) : null;
@@ -332,7 +336,7 @@ function AccountPage({
       fontWeight: 800,
       color: T.accent
     }
-  }, val, " кг")))), editing && h(Btn, {
+  }, val, " кг")))), h("div", { style: { background: T.card, borderRadius: 18, padding: 16, marginBottom: 16 } }, h("div", { style: { fontWeight: 800, marginBottom: 12 } }, "Данные"), h("label", { style: { display: "block", textAlign: "center", background: (T.card2 || T.border), color: T.text, borderRadius: 12, padding: "12px", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 10 } }, "📥 Импорт из Hevy/Strong (CSV)", h("input", { type: "file", accept: ".csv,text/csv", style: { display: "none" }, onChange: e => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { const ws = csvToWorkouts(String(r.result || "")); setDmsg(ws.length ? ("Импортировано тренировок: " + importWorkouts(ws, false)) : "Не удалось распознать CSV"); }; r.readAsText(f); e.target.value = ""; } })), h("label", { style: { display: "block", textAlign: "center", background: (T.card2 || T.border), color: T.text, borderRadius: 12, padding: "12px", fontWeight: 700, fontSize: 14, cursor: "pointer", marginBottom: 10 } }, "♻️ Восстановить из JSON", h("input", { type: "file", accept: ".json,application/json", style: { display: "none" }, onChange: e => { const f = e.target.files && e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const obj = JSON.parse(String(r.result || "")); const ws = Array.isArray(obj) ? obj : obj.workouts; if (!Array.isArray(ws)) { setDmsg("В файле нет тренировок"); return; } setDmsg("Восстановлено тренировок: " + importWorkouts(ws, true)); } catch (err) { setDmsg("Файл не читается"); } }; r.readAsText(f); e.target.value = ""; } })), exportData && h(Btn, { T: T, v: "dark", onClick: exportData, style: { marginBottom: 10 } }, "⬇ Экспорт JSON (бэкап)"), h(Btn, { T: T, v: "dark", onClick: () => { const t = summaryText(workouts, settings, prs); if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); } else { setDmsg("Копирование недоступно"); } } }, copied ? "Скопировано ✓" : "📋 Скопировать сводку для ИИ"), dmsg && h("div", { style: { fontSize: 12, color: T.muted, marginTop: 6 } }, dmsg)), editing && h(Btn, {
     T: T,
     v: "accent",
     onClick: save,

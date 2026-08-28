@@ -265,6 +265,16 @@ function App() {
     a.download = "ironlog.json";
     a.click();
   }
+
+  // Импорт тренировок: replace — заменить всё (восстановление из бэкапа),
+  // иначе слить с текущими. Рекорды пересчитываются из итогового массива.
+  function importWorkouts(newWs, replace) {
+    if (!Array.isArray(newWs) || !newWs.length) return 0;
+    const merged = (replace ? newWs.slice() : [...newWs, ...workouts]).sort((a, b) => b.date - a.date);
+    saveW(merged);
+    saveP(flatPRs(migratePRs(merged, {})));
+    return newWs.length;
+  }
   const curVol = draft ? volOf(draft) : 0;
   const streak = calcStreak(workouts);
   const thisWeek = workouts.filter(w => weekOf(w.date) === weekOf(Date.now()));
@@ -299,6 +309,7 @@ function App() {
     saveAP,
     saveSettings: saveS,
     exportData,
+    importWorkouts,
     volOf,
     go: setPage,
     requestFinish: () => setFinishModal(true),
@@ -328,7 +339,7 @@ function App() {
     ...P,
     thisWeek: thisWeek,
     weekVol: weekVol
-  }), page === "workout" && h(WorkoutPage, P), page === "programs" && h(ProgramsPage, P), page === "history" && h(HistoryPage, P), page === "progress" && h(ProgressPage, P), page === "achievements" && h(AchievementsPage, P), page === "calculator" && h(CalculatorPage, P), page === "coach" && h(CoachPage, P), page === "settings" && h(SettingsPage, P), page === "account" && h(AccountPage, P), finishModal && h("div", {
+  }), page === "workout" && h(WorkoutPage, P), page === "programs" && h(ProgramsPage, P), page === "history" && h(HistoryPage, P), page === "progress" && h(ProgressPage, P), page === "achievements" && h(AchievementsPage, P), page === "calculator" && h(CalculatorPage, P), page === "coach" && h(CoachPage, P), page === "settings" && h(SettingsPage, P), page === "account" && h(AccountPage, P), page === "share" && h(SharePage, P), finishModal && h("div", {
     style: {
       position: "fixed",
       inset: 0,

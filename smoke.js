@@ -6,12 +6,12 @@ const RDS = require('react-dom/server');
 
 const FILES = [
   'js/core.js', 'js/const.js', 'js/utils.js', 'js/db.js', 'js/ai.js', 'js/muscles.js', 'js/ui.js',
-  'js/bodymap.js', 'js/exicon.js', 'js/widgets.js',
-  'js/analysis/core.js', 'js/analysis/muscle.js', 'js/analysis/balance.js', 'js/analysis/feedback.js', 'js/analysis/trend.js', 'js/analysis/insights.js',
+  'js/bodymap.js', 'js/exicon.js', 'js/widgets.js', 'js/share.js',
+  'js/analysis/core.js', 'js/analysis/muscle.js', 'js/analysis/balance.js', 'js/analysis/feedback.js', 'js/analysis/sharecards.js', 'js/analysis/daterange.js', 'js/analysis/dataio.js', 'js/analysis/trend.js', 'js/analysis/insights.js',
   'js/pages/onboarding.js', 'js/pages/home.js', 'js/pages/workout.js',
   'js/pages/programs.js', 'js/pages/history.js', 'js/pages/progress.js',
   'js/pages/achievements.js', 'js/pages/calculator.js', 'js/pages/coach.js',
-  'js/pages/settings.js', 'js/pages/account.js', 'js/app.js'
+  'js/pages/settings.js', 'js/pages/account.js', 'js/pages/share.js', 'js/app.js'
 ];
 
 const store = {};
@@ -68,12 +68,13 @@ const pages = [
   ['CalculatorPage', { T, prs: {}, go() {} }],
   ['SettingsPage', { T, settings: { name: 'Тест', unit: 'кг', theme: 'dark' },
                      saveSettings() {}, go() {}, exportData() {} }],
-  ['AccountPage', { T, settings: { name: 'Тест' }, workouts: [], prs: {}, streak: 0,
-                    saveSettings() {}, go() {}, volOf: vm.runInContext('volOf', sandbox) }],
+  ['AccountPage', { T, settings: { name: 'Тест', unit: 'кг' }, workouts: [], prs: {}, streak: 0,
+                    saveSettings() {}, importWorkouts() { return 0; }, exportData() {}, go() {}, volOf: vm.runInContext('volOf', sandbox) }],
   ['ProgramsPage', { T, go() {}, startWorkout() {}, activeProg: null,
                      startActiveProg() {}, saveAP() {}, settings: { unit: 'кг' } }],
   ['CoachPage', { T, workouts: [], prs: {}, settings: { name: 'Тест' },
-                  chat: [], setChat() {}, go() {} }]
+                  chat: [], setChat() {}, go() {} }],
+  ['SharePage', { T, workouts: [], prs: {}, settings: { unit: 'кг', name: 'Тест' }, go() {} }]
 ];
 
 for (const [name, props] of pages) {

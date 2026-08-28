@@ -12,11 +12,11 @@ const sb = {
 sb.globalThis = sb;
 vm.createContext(sb);
 const FILES = ['js/core.js', 'js/const.js', 'js/utils.js', 'js/db.js', 'js/ai.js', 'js/muscles.js',
-  'js/ui.js', 'js/bodymap.js', 'js/exicon.js', 'js/widgets.js',
-  'js/analysis/core.js', 'js/analysis/muscle.js', 'js/analysis/balance.js', 'js/analysis/feedback.js', 'js/analysis/trend.js', 'js/analysis/insights.js',
+  'js/ui.js', 'js/bodymap.js', 'js/exicon.js', 'js/widgets.js', 'js/share.js',
+  'js/analysis/core.js', 'js/analysis/muscle.js', 'js/analysis/balance.js', 'js/analysis/feedback.js', 'js/analysis/sharecards.js', 'js/analysis/daterange.js', 'js/analysis/dataio.js', 'js/analysis/trend.js', 'js/analysis/insights.js',
   'js/pages/onboarding.js', 'js/pages/home.js', 'js/pages/workout.js', 'js/pages/programs.js',
   'js/pages/history.js', 'js/pages/progress.js', 'js/pages/achievements.js',
-  'js/pages/calculator.js', 'js/pages/coach.js', 'js/pages/settings.js', 'js/pages/account.js',
+  'js/pages/calculator.js', 'js/pages/coach.js', 'js/pages/settings.js', 'js/pages/account.js', 'js/pages/share.js',
   'js/app.js'];
 for (const f of FILES) vm.runInContext(fs.readFileSync('build/' + f, 'utf8'), sb, { filename: f });
 const g = n => vm.runInContext(n, sb);
